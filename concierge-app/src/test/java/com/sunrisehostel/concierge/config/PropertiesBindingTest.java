@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +34,7 @@ class PropertiesBindingTest {
                             "test-model",
                             "test-key",
                             Duration.ofSeconds(60)));
+                    assertThat(context.getBean(AppProperties.class).timeZone()).isEqualTo(ZoneId.of("Asia/Kolkata"));
                     assertThat(context.getBean(AgentProperties.class)).isEqualTo(new AgentProperties(
                             6,
                             0.1,
@@ -40,6 +42,16 @@ class PropertiesBindingTest {
                             new AgentProperties.Approval(List.of(
                                     "booking_request_checkin",
                                     "booking_request_checkout"))));
+                });
+    }
+
+    @Test
+    void rejectsInvalidAppTimeZone() {
+        contextRunner
+                .withPropertyValues("app.time-zone=Not/AZone")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).hasStackTraceContaining("Not/AZone");
                 });
     }
 
@@ -117,7 +129,7 @@ class PropertiesBindingTest {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({AgentProperties.class, LlmProperties.class})
+    @EnableConfigurationProperties({AgentProperties.class, AppProperties.class, LlmProperties.class})
     static class PropertiesConfiguration {
     }
 }

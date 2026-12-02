@@ -4,6 +4,9 @@ spring:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
 
+app:
+  time-zone: Asia/Kolkata
+
 llm:
   base-url: ${LLM_BASE_URL:https://api.groq.com/openai/v1}
   model: ${LLM_MODEL:openai/gpt-oss-20b}
