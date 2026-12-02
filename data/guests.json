@@ -1,0 +1,42 @@
+[
+  {
+    "id": "G1",
+    "name": "Aarav Sharma",
+    "room": 305,
+    "check_in": "2026-12-01",
+    "checkout": "2026-12-07",
+    "status": "checked-in"
+  },
+  {
+    "id": "G2",
+    "name": "Meera Iyer",
+    "room": 204,
+    "check_in": "2026-11-30",
+    "checkout": "2026-12-05",
+    "status": "checked-in"
+  },
+  {
+    "id": "G3",
+    "name": "Rohan Verma",
+    "room": 112,
+    "check_in": "2026-12-08",
+    "checkout": "2026-12-10",
+    "status": "booked"
+  },
+  {
+    "id": "G4",
+    "name": "Sara Khan",
+    "room": 410,
+    "check_in": "2026-11-25",
+    "checkout": "2026-11-28",
+    "status": "checked-out"
+  },
+  {
+    "id": "G5",
+    "name": "Kabir Mehta",
+    "room": 218,
+    "check_in": "2026-12-06",
+    "checkout": "2026-12-09",
+    "status": "booked"
+  }
+]
