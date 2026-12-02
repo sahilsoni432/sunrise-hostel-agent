@@ -267,7 +267,12 @@ class LlmClientTest {
                 apiKey,
                 Duration.ofSeconds(3));
         AgentProperties agentProperties = new AgentProperties(
-                6, 0.1, 800, new AgentProperties.Approval(List.of()));
+                6,
+                0.1,
+                800,
+                new AgentProperties.Approval(List.of()),
+                new AgentProperties.Memory(40),
+                1000);
         return new LlmClient(llmProperties, agentProperties, objectMapper);
     }
 

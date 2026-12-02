@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import com.sunrisehostel.concierge.agent.GuestContext;
 import com.sunrisehostel.concierge.config.McpServerProperties;
+import com.sunrisehostel.concierge.config.PathResolver;
 import com.sunrisehostel.concierge.llm.ToolDefinition;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -34,8 +35,8 @@ public class McpToolGateway implements ToolGateway, AutoCloseable {
 
     public McpToolGateway(McpServerProperties properties) {
         Path workingDirectory = Path.of("").toAbsolutePath().normalize();
-        Path jarPath = resolvePath(properties.jarPath(), workingDirectory);
-        Path dataPath = resolvePath(properties.dataFile(), workingDirectory);
+        Path jarPath = PathResolver.resolve(properties.jarPath(), workingDirectory);
+        Path dataPath = PathResolver.resolve(properties.dataFile(), workingDirectory);
         if (!Files.isRegularFile(jarPath)) {
             throw new IllegalStateException(
                     "MCP server jar not found at " + jarPath + ". Run mvn -q package first.");
@@ -102,17 +103,6 @@ public class McpToolGateway implements ToolGateway, AutoCloseable {
     @Override
     public void close() {
         client.closeGracefully();
-    }
-
-    static Path resolvePath(String configured, Path workingDirectory) {
-        Path configuredPath = Path.of(Objects.requireNonNull(configured, "configured"));
-        Path workingDirectoryPath = workingDirectory.resolve(configuredPath).normalize();
-        if (configuredPath.isAbsolute() || Files.exists(workingDirectoryPath)) {
-            return workingDirectoryPath;
-        }
-
-        Path parentDirectory = workingDirectory.getParent();
-        return (parentDirectory == null ? workingDirectoryPath : parentDirectory.resolve(configuredPath)).normalize();
     }
 
     private static void closeGracefully(McpSyncClient client, RuntimeException originalException) {

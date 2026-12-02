@@ -17,6 +17,9 @@ agent:
   max-steps: 6
   temperature: 0.1
   max-tokens: 800
+  max-message-length: 1000
+  memory:
+    max-messages: 40
   approval:
     required-tools:
       - booking_request_checkin

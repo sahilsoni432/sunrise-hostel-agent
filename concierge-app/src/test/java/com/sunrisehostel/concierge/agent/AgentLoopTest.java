@@ -245,7 +245,13 @@ class AgentLoopTest {
     }
 
     private static AgentProperties properties(int maxSteps, List<String> approvalTools) {
-        return new AgentProperties(maxSteps, 0.1, 800, new AgentProperties.Approval(approvalTools));
+        return new AgentProperties(
+                maxSteps,
+                0.1,
+                800,
+                new AgentProperties.Approval(approvalTools),
+                new AgentProperties.Memory(40),
+                1000);
     }
 
     private static LlmResponse response(String content, ToolCall... calls) {

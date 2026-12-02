@@ -16,10 +16,13 @@ public record AgentProperties(
         @Min(1) int maxSteps,
         @DecimalMin("0.0") @DecimalMax("2.0") double temperature,
         @Positive int maxTokens,
-        @Valid Approval approval) {
+        @Valid Approval approval,
+        @Valid Memory memory,
+        @Positive int maxMessageLength) {
 
     public AgentProperties {
         approval = approval == null ? new Approval(null) : approval;
+        memory = memory == null ? new Memory(40) : memory;
     }
 
     public boolean requiresApproval(String toolName) {
@@ -31,5 +34,8 @@ public record AgentProperties(
         public Approval {
             requiredTools = requiredTools == null ? List.of() : List.copyOf(requiredTools);
         }
+    }
+
+    public record Memory(@Min(4) int maxMessages) {
     }
 }

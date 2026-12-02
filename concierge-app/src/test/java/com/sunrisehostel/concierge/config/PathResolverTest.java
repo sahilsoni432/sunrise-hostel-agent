@@ -1,4 +1,4 @@
-package com.sunrisehostel.concierge.mcp;
+package com.sunrisehostel.concierge.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class McpToolGatewayPathTest {
+class PathResolverTest {
 
     @TempDir
     Path temporaryDirectory;
@@ -19,7 +19,7 @@ class McpToolGatewayPathTest {
         Path workingDirectory = Files.createDirectory(temporaryDirectory.resolve("app"));
         Path expected = Files.createFile(workingDirectory.resolve("server.jar"));
 
-        assertThat(McpToolGateway.resolvePath("server.jar", workingDirectory)).isEqualTo(expected);
+        assertThat(PathResolver.resolve("server.jar", workingDirectory)).isEqualTo(expected);
     }
 
     @Test
@@ -27,7 +27,7 @@ class McpToolGatewayPathTest {
         Path workingDirectory = Files.createDirectory(temporaryDirectory.resolve("app"));
         Path expected = Files.createFile(temporaryDirectory.resolve("server.jar"));
 
-        assertThat(McpToolGateway.resolvePath("server.jar", workingDirectory)).isEqualTo(expected);
+        assertThat(PathResolver.resolve("server.jar", workingDirectory)).isEqualTo(expected);
     }
 
     @Test
@@ -35,7 +35,7 @@ class McpToolGatewayPathTest {
         Path workingDirectory = Files.createDirectory(temporaryDirectory.resolve("app"));
         Path absolutePath = Files.createFile(temporaryDirectory.resolve("absolute-server.jar"));
 
-        assertThat(McpToolGateway.resolvePath(absolutePath.toString(), workingDirectory))
+        assertThat(PathResolver.resolve(absolutePath.toString(), workingDirectory))
                 .isEqualTo(absolutePath);
     }
 }

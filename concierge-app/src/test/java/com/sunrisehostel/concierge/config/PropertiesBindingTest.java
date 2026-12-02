@@ -41,7 +41,9 @@ class PropertiesBindingTest {
                             800,
                             new AgentProperties.Approval(List.of(
                                     "booking_request_checkin",
-                                    "booking_request_checkout"))));
+                                    "booking_request_checkout")),
+                            new AgentProperties.Memory(40),
+                            1000));
                 });
     }
 
@@ -97,14 +99,17 @@ class PropertiesBindingTest {
 
     @Test
     void defaultsApprovalAndCopiesRequiredTools() {
-        AgentProperties noApproval = new AgentProperties(1, 0.1, 800, null);
+        AgentProperties noApproval =
+                new AgentProperties(1, 0.1, 800, null, null, 1000);
+        assertThat(noApproval.memory().maxMessages()).isEqualTo(40);
         assertThat(noApproval.approval().requiredTools()).isEmpty();
         assertThat(noApproval.requiresApproval("booking_request_checkout")).isFalse();
 
         List<String> mutableRequiredTools = new ArrayList<>(List.of("booking_request_checkout"));
         AgentProperties.Approval approval = new AgentProperties.Approval(mutableRequiredTools);
         mutableRequiredTools.add("booking_request_checkin");
-        AgentProperties properties = new AgentProperties(1, 0.1, 800, approval);
+        AgentProperties properties =
+                new AgentProperties(1, 0.1, 800, approval, new AgentProperties.Memory(40), 1000);
 
         assertThat(properties.approval().requiredTools()).containsExactly("booking_request_checkout");
         assertThat(properties.requiresApproval("booking_request_checkout")).isTrue();
@@ -123,6 +128,14 @@ class PropertiesBindingTest {
             assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
         });
         contextRunner.withPropertyValues("agent.temperature=2.1").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
+        });
+        contextRunner.withPropertyValues("agent.memory.max-messages=3").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
+        });
+        contextRunner.withPropertyValues("agent.max-message-length=0").run(context -> {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
         });
