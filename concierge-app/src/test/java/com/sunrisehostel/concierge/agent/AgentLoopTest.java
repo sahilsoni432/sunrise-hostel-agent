@@ -29,7 +29,7 @@ class AgentLoopTest {
 
     @Test
     void stopsAfterConfiguredMaximumWhenModelAlwaysRequestsTool() {
-        ToolCall toolCall = new ToolCall("call-1", "booking_get_mine", "{}");
+        ToolCall toolCall = new ToolCall("call-1", ToolNames.BOOKING_GET_MINE, "{}");
         FakeChatModel model = new FakeChatModel(() -> response(null, toolCall));
         FakeToolGateway gateway = new FakeToolGateway();
         AgentLoop loop = new AgentLoop(model, gateway, properties(3, List.of()), OBJECT_MAPPER);
@@ -45,7 +45,7 @@ class AgentLoopTest {
     @Test
     void stopMessageUsesSingularStepForLimitOfOne() {
         FakeChatModel model = new FakeChatModel(
-                () -> response(null, new ToolCall("call-1", "booking_get_mine", "{}")));
+                () -> response(null, new ToolCall("call-1", ToolNames.BOOKING_GET_MINE, "{}")));
         AgentLoop loop = new AgentLoop(
                 model, new FakeToolGateway(), properties(1, List.of()), OBJECT_MAPPER);
 
@@ -57,7 +57,7 @@ class AgentLoopTest {
 
     @Test
     void executesToolWithGuestContextAndReturnsFinalAnswer() {
-        ToolCall toolCall = new ToolCall("call-42", "booking_get_mine", "{}");
+        ToolCall toolCall = new ToolCall("call-42", ToolNames.BOOKING_GET_MINE, "{}");
         FakeChatModel model = new FakeChatModel(
                 () -> response(null, toolCall),
                 () -> response("Your booking is in room 305.", new ToolCall[0]));
@@ -74,33 +74,133 @@ class AgentLoopTest {
 
     @Test
     void pausesForApprovalAndRepliesToToolCallsThatWillNotRun() {
-        ToolCall firstCall = new ToolCall("lookup-1", "booking_get_mine", "{}");
+        ToolCall firstCall = new ToolCall("lookup-1", ToolNames.BOOKING_GET_MINE, "{}");
         ToolCall approvalCall = new ToolCall(
-                "approval-7", "booking_request_checkout", "{\"requested_time\":\"2026-12-03T10:00:00\"}");
-        ToolCall thirdCall = new ToolCall("lookup-2", "booking_get_mine", "{}");
+                "approval-7",
+                ToolNames.BOOKING_REQUEST_CHECKOUT,
+                "{\"requested_time\":\"2026-12-03T10:00:00\"}");
+        ToolCall thirdCall = new ToolCall("lookup-2", ToolNames.BOOKING_GET_MINE, "{}");
         FakeChatModel model = new FakeChatModel(
                 () -> response(null, firstCall, approvalCall, thirdCall));
         FakeToolGateway gateway = new FakeToolGateway();
         AgentLoop loop = new AgentLoop(
                 model,
                 gateway,
-                properties(3, List.of("booking_request_checkout")),
+                properties(3, List.of(ToolNames.BOOKING_REQUEST_CHECKOUT)),
                 OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
         AgentTurn turn = loop.run(history, GUEST_CONTEXT);
 
         assertThat(gateway.calls).isEqualTo(1);
-        assertThat(gateway.toolNames).containsExactly("booking_get_mine");
-        assertThat(turn.pendingApproval()).isEqualTo(new PendingApproval(
-                "approval-7", "booking_request_checkout", approvalCall.argumentsJson()));
+        assertThat(gateway.toolNames).containsExactly(ToolNames.BOOKING_GET_MINE);
+        assertThat(turn.pendingApproval().toolCallId()).isEqualTo("approval-7");
+        assertThat(turn.pendingApproval().toolName()).isEqualTo(ToolNames.BOOKING_REQUEST_CHECKOUT);
+        assertThat(turn.pendingApproval().argumentsJson()).isEqualTo(approvalCall.argumentsJson());
+        assertThat(turn.pendingApproval().approvalId()).isNotBlank();
+        assertThat(turn.pendingApproval().summary()).isEqualTo("Check out on Thu 3 Dec 2026 at 10:00");
         assertThat(history).contains(ChatMessage.tool("lookup-2", NOT_RUN_MESSAGE));
         assertThat(history).noneMatch(message -> approvalCall.id().equals(message.toolCallId()));
     }
 
     @Test
+    void approvingExecutesPendingToolAndContinuesWithFinalAnswer() {
+        String argumentsJson = "{\"requested_time\":\"2026-12-05T07:00:00\"}";
+        FakeChatModel model = new FakeChatModel(
+                () -> response(null, new ToolCall(
+                        "checkout-call", ToolNames.BOOKING_REQUEST_CHECKOUT, argumentsJson)),
+                () -> response("Your checkout is confirmed.", new ToolCall[0]));
+        FakeToolGateway gateway = new FakeToolGateway();
+        AgentLoop loop = new AgentLoop(
+                model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKOUT)), OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true);
+
+        assertThat(gateway.calls).isEqualTo(1);
+        assertThat(gateway.toolNames).containsExactly(ToolNames.BOOKING_REQUEST_CHECKOUT);
+        assertThat(gateway.arguments).isEqualTo(Map.of("requested_time", "2026-12-05T07:00:00"));
+        assertThat(gateway.context).isEqualTo(GUEST_CONTEXT);
+        assertThat(history).contains(ChatMessage.tool("checkout-call", "Booking details"));
+        assertThat(resumedTurn.reply()).isEqualTo("Your checkout is confirmed.");
+        assertThat(model.calls).isEqualTo(2);
+        assertEveryAssistantToolCallHasOneToolReply(history);
+    }
+
+    @Test
+    void approvingPendingCallWithInvalidArgumentsDoesNotCallGateway() {
+        FakeChatModel model = new FakeChatModel(
+                () -> response(null, new ToolCall(
+                        "invalid-approval", ToolNames.BOOKING_REQUEST_CHECKOUT, "{not-json")),
+                () -> response("I couldn't read the request.", new ToolCall[0]));
+        FakeToolGateway gateway = new FakeToolGateway();
+        AgentLoop loop = new AgentLoop(
+                model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKOUT)), OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
+        loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true);
+
+        assertThat(gateway.calls).isZero();
+        assertThat(history).contains(ChatMessage.tool(
+                "invalid-approval", "Invalid tool arguments. Send a JSON object."));
+    }
+
+    @Test
+    void rejectingDoesNotCallGatewayAndContinuesWithFinalAnswer() {
+        FakeChatModel model = new FakeChatModel(
+                () -> response(null, new ToolCall(
+                        "checkin-call",
+                        ToolNames.BOOKING_REQUEST_CHECKIN,
+                        "{\"requested_time\":\"2026-12-05T07:00:00\"}")),
+                () -> response("I won't make that change.", new ToolCall[0]));
+        FakeToolGateway gateway = new FakeToolGateway();
+        AgentLoop loop = new AgentLoop(
+                model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKIN)), OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), false);
+
+        assertThat(gateway.calls).isZero();
+        assertThat(history).contains(ChatMessage.tool("checkin-call", "Guest rejected this action."));
+        assertThat(resumedTurn.reply()).isEqualTo("I won't make that change.");
+        assertThat(model.calls).isEqualTo(2);
+        assertEveryAssistantToolCallHasOneToolReply(history);
+    }
+
+    @Test
+    void resumedTurnCanPauseForAnotherApprovalWithNewId() {
+        FakeChatModel model = new FakeChatModel(
+                () -> response(null, new ToolCall(
+                        "checkout-call",
+                        ToolNames.BOOKING_REQUEST_CHECKOUT,
+                        "{\"requested_time\":\"2026-12-05T07:00:00\"}")),
+                () -> response(null, new ToolCall(
+                        "checkin-call",
+                        ToolNames.BOOKING_REQUEST_CHECKIN,
+                        "{\"requested_time\":\"2026-12-06T09:00:00\"}")));
+        AgentLoop loop = new AgentLoop(
+                model,
+                new FakeToolGateway(),
+                properties(1, List.of(
+                        ToolNames.BOOKING_REQUEST_CHECKOUT, ToolNames.BOOKING_REQUEST_CHECKIN)),
+                OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn firstPending = loop.run(history, GUEST_CONTEXT);
+        AgentTurn secondPending = loop.resume(history, GUEST_CONTEXT, firstPending.pendingApproval(), false);
+
+        assertThat(secondPending.pendingApproval()).isNotNull();
+        assertThat(secondPending.pendingApproval().approvalId()).isNotEqualTo(firstPending.pendingApproval().approvalId());
+        assertThat(secondPending.pendingApproval().toolCallId()).isEqualTo("checkin-call");
+        assertThat(model.calls).isEqualTo(2);
+    }
+
+    @Test
     void invalidArgumentsAppendErrorToolMessageWithoutCallingGateway() {
-        ToolCall toolCall = new ToolCall("invalid-1", "booking_get_mine", "{not-json");
+        ToolCall toolCall = new ToolCall("invalid-1", ToolNames.BOOKING_GET_MINE, "{not-json");
         FakeChatModel model = new FakeChatModel(
                 () -> response(null, toolCall),
                 () -> response("I couldn't read the request.", new ToolCall[0]));
@@ -117,7 +217,7 @@ class AgentLoopTest {
 
     @Test
     void appendsGatewayErrorsWithErrorPrefix() {
-        ToolCall toolCall = new ToolCall("error-call", "booking_get_mine", "{}");
+        ToolCall toolCall = new ToolCall("error-call", ToolNames.BOOKING_GET_MINE, "{}");
         FakeChatModel model = new FakeChatModel(
                 () -> response(null, toolCall),
                 () -> response("The service returned an error.", new ToolCall[0]));
@@ -152,6 +252,23 @@ class AgentLoopTest {
         return new LlmResponse(content, List.of(calls), null, null);
     }
 
+    private static void assertEveryAssistantToolCallHasOneToolReply(List<ChatMessage> history) {
+        for (ChatMessage message : history) {
+            if (!"assistant".equals(message.role())) {
+                continue;
+            }
+            for (ToolCall toolCall : message.toolCalls()) {
+                long replies = history.stream()
+                        .filter(reply -> "tool".equals(reply.role()))
+                        .filter(reply -> toolCall.id().equals(reply.toolCallId()))
+                        .count();
+                assertThat(replies)
+                        .as("tool replies for call id %s", toolCall.id())
+                        .isEqualTo(1);
+            }
+        }
+    }
+
     private static final class FakeChatModel implements ChatModel {
 
         private final List<Supplier<LlmResponse>> responses;
@@ -174,6 +291,7 @@ class AgentLoopTest {
         private final ToolResult result;
         private int calls;
         private GuestContext context;
+        private Map<String, Object> arguments;
         private final List<String> toolNames = new ArrayList<>();
 
         private FakeToolGateway() {
@@ -194,6 +312,7 @@ class AgentLoopTest {
             calls++;
             toolNames.add(toolName);
             this.context = context;
+            this.arguments = arguments;
             return result;
         }
     }

@@ -1,4 +1,9 @@
 package com.sunrisehostel.concierge.agent;
 
-public record PendingApproval(String toolCallId, String toolName, String argumentsJson) {
+public record PendingApproval(
+        String toolCallId,
+        String toolName,
+        String argumentsJson,
+        String approvalId,
+        String summary) {
 }

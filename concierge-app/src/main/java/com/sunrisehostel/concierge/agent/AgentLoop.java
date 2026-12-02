@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 import com.sunrisehostel.concierge.config.AgentProperties;
 import com.sunrisehostel.concierge.llm.ChatMessage;
@@ -45,6 +46,54 @@ public class AgentLoop {
     public AgentTurn run(List<ChatMessage> history, GuestContext context) {
         Objects.requireNonNull(history, "history");
         Objects.requireNonNull(context, "context");
+        return runSteps(history, context);
+    }
+
+    public AgentTurn resume(
+            List<ChatMessage> history,
+            GuestContext context,
+            PendingApproval pending,
+            boolean approved) {
+        Objects.requireNonNull(history, "history");
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(pending, "pending");
+
+        LOGGER.info(
+                "approval {} {} {}",
+                pending.approvalId(),
+                pending.toolName(),
+                approved ? "approved" : "rejected");
+        if (approved) {
+            executeTool(
+                    history,
+                    pending.toolCallId(),
+                    pending.toolName(),
+                    pending.argumentsJson(),
+                    context);
+        } else {
+            history.add(ChatMessage.tool(pending.toolCallId(), "Guest rejected this action."));
+        }
+        return runSteps(history, context);
+    }
+
+    private void executeTool(
+            List<ChatMessage> history,
+            String toolCallId,
+            String toolName,
+            String argumentsJson,
+            GuestContext context) {
+        Map<String, Object> arguments = parseArguments(argumentsJson);
+        if (arguments == null) {
+            history.add(ChatMessage.tool(toolCallId, INVALID_ARGUMENTS_REPLY));
+            return;
+        }
+
+        ToolResult result = toolGateway.call(toolName, arguments, context);
+        String toolText = result.error() ? "ERROR: " + result.text() : result.text();
+        history.add(ChatMessage.tool(toolCallId, toolText));
+    }
+
+    private AgentTurn runSteps(List<ChatMessage> history, GuestContext context) {
         int stepsUsed = 0;
         try {
             for (; stepsUsed < agentProperties.maxSteps(); stepsUsed++) {
@@ -59,29 +108,15 @@ public class AgentLoop {
                 for (int index = 0; index < toolCalls.size(); index++) {
                     ToolCall toolCall = toolCalls.get(index);
                     if (agentProperties.requiresApproval(toolCall.name())) {
-                        for (int unhandledIndex = index + 1; unhandledIndex < toolCalls.size(); unhandledIndex++) {
-                            ToolCall unhandledToolCall = toolCalls.get(unhandledIndex);
-                            history.add(ChatMessage.tool(
-                                    unhandledToolCall.id(),
-                                    "Not run: another action is waiting for the guest's approval."));
-                        }
-                        return new AgentTurn(
-                                null,
-                                new PendingApproval(
-                                        toolCall.id(), toolCall.name(), toolCall.argumentsJson()),
-                                false,
-                                stepsUsed + 1);
+                        return pauseForApproval(history, toolCalls, index, stepsUsed);
                     }
 
-                    Map<String, Object> arguments = parseArguments(toolCall.argumentsJson());
-                    if (arguments == null) {
-                        history.add(ChatMessage.tool(toolCall.id(), INVALID_ARGUMENTS_REPLY));
-                        continue;
-                    }
-
-                    ToolResult result = toolGateway.call(toolCall.name(), arguments, context);
-                    String toolText = result.error() ? "ERROR: " + result.text() : result.text();
-                    history.add(ChatMessage.tool(toolCall.id(), toolText));
+                    executeTool(
+                            history,
+                            toolCall.id(),
+                            toolCall.name(),
+                            toolCall.argumentsJson(),
+                            context);
                 }
             }
         } catch (LlmException exception) {
@@ -97,6 +132,31 @@ public class AgentLoop {
                 null,
                 true,
                 maxSteps);
+    }
+
+    private AgentTurn pauseForApproval(
+            List<ChatMessage> history,
+            List<ToolCall> toolCalls,
+            int index,
+            int stepsUsed) {
+        for (int unhandledIndex = index + 1; unhandledIndex < toolCalls.size(); unhandledIndex++) {
+            ToolCall unhandledToolCall = toolCalls.get(unhandledIndex);
+            history.add(ChatMessage.tool(
+                    unhandledToolCall.id(),
+                    "Not run: another action is waiting for the guest's approval."));
+        }
+
+        ToolCall toolCall = toolCalls.get(index);
+        return new AgentTurn(
+                null,
+                new PendingApproval(
+                        toolCall.id(),
+                        toolCall.name(),
+                        toolCall.argumentsJson(),
+                        UUID.randomUUID().toString(),
+                        ApprovalSummary.describe(toolCall.name(), toolCall.argumentsJson(), objectMapper)),
+                false,
+                stepsUsed + 1);
     }
 
     private Map<String, Object> parseArguments(String argumentsJson) {
