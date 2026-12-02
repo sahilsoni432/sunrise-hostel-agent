@@ -1,0 +1,140 @@
+package com.sunrisehostel.mcp;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+public class BookingStore {
+
+    private static final String BOOKED = "booked";
+    private static final String CHECKED_IN = "checked-in";
+    private static final String CHECKED_OUT = "checked-out";
+    private static final DateTimeFormatter SUCCESS_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private final Map<String, Guest> guests;
+    private final Clock clock;
+
+    public BookingStore(Path dataFile, Clock clock) throws IOException {
+        this.clock = clock;
+        ObjectMapper mapper = new ObjectMapper();
+        List<Guest> guestRecords = mapper.readValue(dataFile.toFile(), new TypeReference<>() {
+        });
+        this.guests = new HashMap<>();
+        for (Guest guest : guestRecords) {
+            validateGuest(guest);
+            if (guests.putIfAbsent(guest.guestId(), guest) != null) {
+                throw new IllegalArgumentException("Duplicate guest id in data file: " + guest.guestId());
+            }
+        }
+    }
+
+    public synchronized Optional<Guest> findById(String guestId) {
+        return Optional.ofNullable(guests.get(guestId));
+    }
+
+    public synchronized UpdateResult requestCheckIn(
+            String guestId, LocalDateTime requestedTime, String requestedTimeValue) {
+        Guest guest = guests.get(guestId);
+        if (guest == null) {
+            return UpdateResult.failure("Booking not found.");
+        }
+        if (!BOOKED.equals(guest.status())) {
+            String message = CHECKED_IN.equals(guest.status())
+                    ? "You're already checked in."
+                    : "This booking has already been checked out, so check-in isn't possible.";
+            return UpdateResult.failure(message);
+        }
+
+        String validationMessage = validateRequestedTime(guest, requestedTime);
+        if (validationMessage != null) {
+            return UpdateResult.failure(validationMessage);
+        }
+
+        Guest updatedGuest = guest.withStatusAndCheckIn(CHECKED_IN, requestedTimeValue);
+        guests.put(guestId, updatedGuest);
+        return UpdateResult.success(updatedGuest,
+                "Check-in confirmed for " + requestedTime.format(SUCCESS_TIME_FORMAT) + ".");
+    }
+
+    public synchronized UpdateResult requestCheckOut(
+            String guestId, LocalDateTime requestedTime, String requestedTimeValue) {
+        Guest guest = guests.get(guestId);
+        if (guest == null) {
+            return UpdateResult.failure("Booking not found.");
+        }
+        if (!CHECKED_IN.equals(guest.status())) {
+            String message = BOOKED.equals(guest.status())
+                    ? "You haven't checked in yet, so checkout isn't possible."
+                    : "You've already checked out.";
+            return UpdateResult.failure(message);
+        }
+
+        String validationMessage = validateRequestedTime(guest, requestedTime);
+        if (validationMessage != null) {
+            return UpdateResult.failure(validationMessage);
+        }
+
+        Guest updatedGuest = guest.withStatusAndCheckOut(
+                CHECKED_OUT, requestedTime.toLocalDate().toString(), requestedTimeValue);
+        guests.put(guestId, updatedGuest);
+        return UpdateResult.success(updatedGuest,
+                "Checkout confirmed for " + requestedTime.format(SUCCESS_TIME_FORMAT) + ".");
+    }
+
+    private String validateRequestedTime(Guest guest, LocalDateTime requestedTime) {
+        if (requestedTime.isBefore(LocalDateTime.now(clock))) {
+            return "The requested time can't be in the past.";
+        }
+
+        LocalDate requestedDate = requestedTime.toLocalDate();
+        LocalDate checkInDate = LocalDate.parse(guest.checkIn());
+        LocalDate checkOutDate = LocalDate.parse(guest.checkOut());
+        if (requestedDate.isBefore(checkInDate) || requestedDate.isAfter(checkOutDate)) {
+            return "The requested time must fall between your check-in and checkout dates, inclusive.";
+        }
+        return null;
+    }
+
+    private static void validateGuest(Guest guest) {
+        if (guest.guestId() == null || guest.guestId().isBlank()
+                || guest.name() == null || guest.checkIn() == null || guest.checkOut() == null
+                || guest.status() == null) {
+            throw new IllegalArgumentException("Guest data contains a missing required field.");
+        }
+        LocalDate checkInDate = LocalDate.parse(guest.checkIn());
+        LocalDate checkOutDate = LocalDate.parse(guest.checkOut());
+        if (guest.checkedInAt() != null) {
+            LocalDateTime.parse(guest.checkedInAt());
+        }
+        if (guest.checkedOutAt() != null) {
+            LocalDateTime.parse(guest.checkedOutAt());
+        }
+        if (checkOutDate.isBefore(checkInDate)) {
+            throw new IllegalArgumentException("Guest data has checkout before check-in: " + guest.guestId());
+        }
+        if (!List.of(BOOKED, CHECKED_IN, CHECKED_OUT).contains(guest.status())) {
+            throw new IllegalArgumentException("Guest data has an invalid booking status: " + guest.guestId());
+        }
+    }
+
+    public record UpdateResult(boolean success, Guest guest, String message) {
+
+        private static UpdateResult success(Guest guest, String message) {
+            return new UpdateResult(true, guest, message);
+        }
+
+        private static UpdateResult failure(String message) {
+            return new UpdateResult(false, null, message);
+        }
+    }
+}

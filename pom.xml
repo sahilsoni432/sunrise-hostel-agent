@@ -21,7 +21,6 @@
         <spring-boot.version>4.2.0</spring-boot.version>
         <junit.version>5.14.5</junit.version>
         <assertj.version>3.27.7</assertj.version>
-        <jackson.version>2.23.0</jackson.version>
         <mcp.version>2.2.0</mcp.version>
     </properties>
 
@@ -45,13 +44,6 @@
                 <groupId>org.assertj</groupId>
                 <artifactId>assertj-bom</artifactId>
                 <version>${assertj.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>com.fasterxml.jackson</groupId>
-                <artifactId>jackson-bom</artifactId>
-                <version>${jackson.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
