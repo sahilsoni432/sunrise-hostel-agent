@@ -69,6 +69,21 @@ class PropertiesBindingTest {
     }
 
     @Test
+    void rejectsBlankLlmBaseUrl() {
+        contextRunner
+                .withPropertyValues(
+                        "llm.base-url= ",
+                        "llm.model=test-model",
+                        "llm.api-key=test-key")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasStackTraceContaining("BindValidationException")
+                            .hasStackTraceContaining("baseUrl");
+                });
+    }
+
+    @Test
     void defaultsApprovalAndCopiesRequiredTools() {
         AgentProperties noApproval = new AgentProperties(1, 0.1, 800, null);
         assertThat(noApproval.approval().requiredTools()).isEmpty();

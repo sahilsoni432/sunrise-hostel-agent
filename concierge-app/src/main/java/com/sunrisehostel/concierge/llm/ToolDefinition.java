@@ -1,4 +1,6 @@
 package com.sunrisehostel.concierge.llm;
 
-public record ToolDefinition(String name, String description, Object parametersSchema) {
+import java.util.Map;
+
+public record ToolDefinition(String name, String description, Map<String, Object> parametersSchema) {
 }

@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -106,6 +109,70 @@ class LlmClientTest {
 
         assertThat(requestCount.get()).isEqualTo(2);
         assertThat(System.currentTimeMillis() - startMillis).isGreaterThanOrEqualTo(900);
+        assertThat(response.content()).isEqualTo("Hello!");
+    }
+
+    @Test
+    void retriesMalformedToolCall400AndSucceeds() {
+        respondThen(400, """
+                {"error":{"code":"tool_use_failed","message":"tool call validation failed"}}
+                """, null, SUCCESS_TEXT);
+
+        LlmResponse response = client().complete(
+                List.of(ChatMessage.user("Hi")),
+                List.of());
+
+        assertThat(requestCount.get()).isEqualTo(2);
+        assertThat(response.content()).isEqualTo("Hello!");
+    }
+
+    @Test
+    void retriesMalformedToolCall400WhenMessageIndicatesValidationFailure() {
+        respondThen(400, """
+                {"error":{"code":"invalid_request_error","message":"tool call validation failed: invalid arguments"}}
+                """, null, SUCCESS_TEXT);
+
+        LlmResponse response = client().complete(
+                List.of(ChatMessage.user("Hi")),
+                List.of());
+
+        assertThat(requestCount.get()).isEqualTo(2);
+        assertThat(response.content()).isEqualTo("Hello!");
+    }
+
+    @Test
+    void doesNotRetryOtherBadRequestResponses() {
+        respond(400, """
+                {"error":{"code":"invalid_request_error","message":"invalid request"}}
+                """);
+
+        assertThatThrownBy(() -> client().complete(
+                List.of(ChatMessage.user("Hi")),
+                List.of()))
+                .isInstanceOf(LlmException.class)
+                .satisfies(exception -> {
+                    LlmException llmException = (LlmException) exception;
+                    assertThat(llmException.status()).isEqualTo(400);
+                    assertThat(llmException.reason()).isEqualTo("Bad request: invalid request");
+                });
+        assertThat(requestCount.get()).isEqualTo(1);
+    }
+
+    @Test
+    void retriesWhenRetryAfterIsAnHttpDateWithinTenSeconds() {
+        String retryAfter = ZonedDateTime.now(ZoneOffset.UTC)
+                .plusSeconds(3)
+                .format(DateTimeFormatter.RFC_1123_DATE_TIME);
+        respondThen(429, "{\"error\":\"slow down\"}", retryAfter, SUCCESS_TEXT);
+        long startMillis = System.currentTimeMillis();
+
+        LlmResponse response = client().complete(
+                List.of(ChatMessage.user("Hi")),
+                List.of());
+
+        long elapsedMillis = System.currentTimeMillis() - startMillis;
+        assertThat(requestCount.get()).isEqualTo(2);
+        assertThat(elapsedMillis).isGreaterThanOrEqualTo(1_500).isLessThan(10_000);
         assertThat(response.content()).isEqualTo("Hello!");
     }
 

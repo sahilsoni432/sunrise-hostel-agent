@@ -28,10 +28,13 @@ class McpToolGatewayIT {
                     "booking_request_checkin",
                     "booking_request_checkout");
             for (ToolDefinition tool : tools) {
-                Map<?, ?> schema = (Map<?, ?>) tool.parametersSchema();
-                Map<?, ?> schemaProperties = (Map<?, ?>) schema.get("properties");
-                assertThat(schemaProperties.keySet())
-                        .noneMatch(property -> IDENTITY_PROPERTIES.contains(property));
+                Map<String, Object> schema = tool.parametersSchema();
+                Object schemaProperties = schema.get("properties");
+                assertThat(schemaProperties).isInstanceOf(Map.class);
+                if (schemaProperties instanceof Map<?, ?> propertyMap) {
+                    assertThat(propertyMap.keySet())
+                            .noneMatch(property -> IDENTITY_PROPERTIES.contains(property));
+                }
             }
 
             ToolResult matchingRoom = gateway.call(

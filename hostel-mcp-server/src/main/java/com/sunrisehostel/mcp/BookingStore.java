@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,9 +17,6 @@ import tools.jackson.databind.ObjectMapper;
 
 public class BookingStore {
 
-    private static final String BOOKED = "booked";
-    private static final String CHECKED_IN = "checked-in";
-    private static final String CHECKED_OUT = "checked-out";
     private static final DateTimeFormatter SUCCESS_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final Map<String, Guest> guests;
@@ -48,8 +46,8 @@ public class BookingStore {
         if (guest == null) {
             return UpdateResult.failure("Booking not found.");
         }
-        if (!BOOKED.equals(guest.status())) {
-            String message = CHECKED_IN.equals(guest.status())
+        if (guest.status() != BookingStatus.BOOKED) {
+            String message = guest.status() == BookingStatus.CHECKED_IN
                     ? "You're already checked in."
                     : "This booking has already been checked out, so check-in isn't possible.";
             return UpdateResult.failure(message);
@@ -60,7 +58,7 @@ public class BookingStore {
             return UpdateResult.failure(validationMessage);
         }
 
-        Guest updatedGuest = guest.withStatusAndCheckIn(CHECKED_IN, requestedTimeValue);
+        Guest updatedGuest = guest.withStatusAndCheckIn(BookingStatus.CHECKED_IN, requestedTimeValue);
         guests.put(guestId, updatedGuest);
         return UpdateResult.success(updatedGuest,
                 "Check-in confirmed for " + requestedTime.format(SUCCESS_TIME_FORMAT) + ".");
@@ -72,8 +70,8 @@ public class BookingStore {
         if (guest == null) {
             return UpdateResult.failure("Booking not found.");
         }
-        if (!CHECKED_IN.equals(guest.status())) {
-            String message = BOOKED.equals(guest.status())
+        if (guest.status() != BookingStatus.CHECKED_IN) {
+            String message = guest.status() == BookingStatus.BOOKED
                     ? "You haven't checked in yet, so checkout isn't possible."
                     : "You've already checked out.";
             return UpdateResult.failure(message);
@@ -85,7 +83,7 @@ public class BookingStore {
         }
 
         Guest updatedGuest = guest.withStatusAndCheckOut(
-                CHECKED_OUT, requestedTime.toLocalDate().toString(), requestedTimeValue);
+                BookingStatus.CHECKED_OUT, requestedTime.toLocalDate().toString(), requestedTimeValue);
         guests.put(guestId, updatedGuest);
         return UpdateResult.success(updatedGuest,
                 "Checkout confirmed for " + requestedTime.format(SUCCESS_TIME_FORMAT) + ".");
@@ -111,19 +109,22 @@ public class BookingStore {
                 || guest.status() == null) {
             throw new IllegalArgumentException("Guest data contains a missing required field.");
         }
-        LocalDate checkInDate = LocalDate.parse(guest.checkIn());
-        LocalDate checkOutDate = LocalDate.parse(guest.checkOut());
-        if (guest.checkedInAt() != null) {
-            LocalDateTime.parse(guest.checkedInAt());
-        }
-        if (guest.checkedOutAt() != null) {
-            LocalDateTime.parse(guest.checkedOutAt());
+        LocalDate checkInDate;
+        LocalDate checkOutDate;
+        try {
+            checkInDate = LocalDate.parse(guest.checkIn());
+            checkOutDate = LocalDate.parse(guest.checkOut());
+            if (guest.checkedInAt() != null) {
+                LocalDateTime.parse(guest.checkedInAt());
+            }
+            if (guest.checkedOutAt() != null) {
+                LocalDateTime.parse(guest.checkedOutAt());
+            }
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("Guest data has an invalid date: " + guest.guestId(), exception);
         }
         if (checkOutDate.isBefore(checkInDate)) {
             throw new IllegalArgumentException("Guest data has checkout before check-in: " + guest.guestId());
-        }
-        if (!List.of(BOOKED, CHECKED_IN, CHECKED_OUT).contains(guest.status())) {
-            throw new IllegalArgumentException("Guest data has an invalid booking status: " + guest.guestId());
         }
     }
 

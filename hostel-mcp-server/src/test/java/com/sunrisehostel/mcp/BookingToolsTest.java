@@ -49,17 +49,22 @@ class BookingToolsTest {
 
         CallToolResult checkIn = tools.bookingRequestCheckin(null, request(
                 "booking_request_checkin", Map.of("requested_time", "2026-12-08T14:00:00"), "G3"));
-        CallToolResult checkOut = tools.bookingRequestCheckout(null, request(
-                "booking_request_checkout", Map.of("requested_time", "2026-12-09T10:00:00"), "G3"));
 
         assertThat(checkIn.isError()).isFalse();
         assertThat(checkIn.content()).extracting(content -> ((TextContent) content).text())
                 .containsExactly("Check-in confirmed for 2026-12-08 14:00.");
+        CallToolResult bookingAfterCheckIn = tools.bookingGetMine(
+                null, request("booking_get_mine", Map.of(), "G3"));
+        assertThat(bookingAfterCheckIn.content()).extracting(content -> ((TextContent) content).text())
+                .containsExactly("Booking for Rohan Verma (room 112): check-in 2026-12-08, checkout 2026-12-10, status checked-in, checked in at 2026-12-08T14:00:00.");
+        CallToolResult checkOut = tools.bookingRequestCheckout(null, request(
+                "booking_request_checkout", Map.of("requested_time", "2026-12-09T10:00:00"), "G3"));
+
         assertThat(checkOut.isError()).isFalse();
         assertThat(checkOut.content()).extracting(content -> ((TextContent) content).text())
                 .containsExactly("Checkout confirmed for 2026-12-09 10:00.");
         assertThat(store.findById("G3")).get().satisfies(guest -> {
-            assertThat(guest.status()).isEqualTo("checked-out");
+            assertThat(guest.status()).isEqualTo(BookingStatus.CHECKED_OUT);
             assertThat(guest.checkedInAt()).isEqualTo("2026-12-08T14:00:00");
             assertThat(guest.checkedOutAt()).isEqualTo("2026-12-09T10:00:00");
             assertThat(guest.checkOut()).isEqualTo("2026-12-09");
@@ -168,7 +173,7 @@ class BookingToolsTest {
         CallToolResult result = tools.bookingRequestCheckin(null, request);
 
         assertToolError(result, "Session does not match this booking. Please log in again.");
-        assertThat(store.findById("G3")).get().extracting(Guest::status).isEqualTo("booked");
+        assertThat(store.findById("G3")).get().extracting(Guest::status).isEqualTo(BookingStatus.BOOKED);
     }
 
     @Test

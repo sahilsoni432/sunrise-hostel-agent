@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.sunrisehostel.concierge.config.AgentProperties;
 import com.sunrisehostel.concierge.config.LlmProperties;
@@ -72,7 +74,7 @@ public class LlmClient implements ChatModel {
                 return parseResponse(status, response.body());
             }
 
-            if (isRetryable(status) && attempt < MAX_RETRIES) {
+            if (isRetryable(status, response.body()) && attempt < MAX_RETRIES) {
                 Duration delay = retryDelay(response, attempt);
                 if (delay.compareTo(MAX_RETRY_WAIT) > 0) {
                     throw new LlmException(429, "Rate limited, please try again later");
@@ -174,29 +176,59 @@ public class LlmClient implements ChatModel {
         }
     }
 
-    private static boolean isRetryable(int status) {
-        return status == 429 || status >= 500;
+    private boolean isRetryable(int status, String responseBody) {
+        return status == 400
+                ? isMalformedToolCall(responseBody)
+                : status == 429 || status >= 500;
+    }
+
+    private boolean isMalformedToolCall(String responseBody) {
+        try {
+            JsonNode error = objectMapper.readTree(responseBody).path("error");
+            JsonNode code = error.path("code");
+            JsonNode message = error.path("message");
+            return (code.isString() && "tool_use_failed".equals(code.asString()))
+                    || (message.isString() && message.asString().startsWith("tool call validation failed"));
+        } catch (RuntimeException exception) {
+            return false;
+        }
     }
 
     private Duration retryDelay(HttpResponse<?> response, int attempt) {
         String retryAfter = response.headers().firstValue("Retry-After").orElse(null);
-        if (retryAfter != null) {
-            try {
-                return Duration.ofSeconds(Math.max(0, Long.parseLong(retryAfter.trim())));
-            } catch (NumberFormatException ignored) {
-                if (retryAfter.trim().matches("\\+?\\d+")) {
-                    return MAX_RETRY_WAIT.plusNanos(1);
-                }
-                try {
-                    Instant retryAt = ZonedDateTime.parse(retryAfter, DateTimeFormatter.RFC_1123_DATE_TIME)
-                            .toInstant();
-                    Duration delay = Duration.between(Instant.now(), retryAt);
-                    return delay.isNegative() ? Duration.ZERO : delay;
-                } catch (RuntimeException ignoredDate) {
-                    // Fall back to exponential backoff for an invalid Retry-After value.
-                }
-            }
+        if (retryAfter == null) {
+            return exponentialBackoff(attempt);
         }
+        Optional<Duration> deltaSeconds = parseRetryAfterDeltaSeconds(retryAfter);
+        if (deltaSeconds.isPresent()) {
+            return deltaSeconds.get();
+        }
+        return parseRetryAfterHttpDate(retryAfter).orElseGet(() -> exponentialBackoff(attempt));
+    }
+
+    private static Optional<Duration> parseRetryAfterDeltaSeconds(String retryAfter) {
+        String value = retryAfter.trim();
+        try {
+            return Optional.of(Duration.ofSeconds(Math.max(0, Long.parseLong(value))));
+        } catch (NumberFormatException exception) {
+            if (value.matches("\\+?\\d+")) {
+                return Optional.of(MAX_RETRY_WAIT.plusNanos(1));
+            }
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<Duration> parseRetryAfterHttpDate(String retryAfter) {
+        try {
+            Instant retryAt = ZonedDateTime.parse(retryAfter, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            Duration delay = Duration.between(Instant.now(), retryAt);
+            return Optional.of(delay.isNegative() ? Duration.ZERO : delay);
+        } catch (DateTimeException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private static Duration exponentialBackoff(int attempt) {
         return INITIAL_BACKOFF.multipliedBy(1L << attempt);
     }
 

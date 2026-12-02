@@ -1,5 +1,6 @@
 package com.sunrisehostel.mcp;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -21,7 +22,19 @@ public class HostelMcpServer {
                 ? Path.of("data", "guests.json")
                 : Path.of(configuredDataFile);
 
-        BookingStore bookingStore = new BookingStore(dataFile, Clock.system(HOSTEL_ZONE));
+        BookingStore bookingStore;
+        try {
+            bookingStore = new BookingStore(dataFile, Clock.system(HOSTEL_ZONE));
+        } catch (IOException | RuntimeException exception) {
+            String message = exception.getMessage();
+            if (message == null) {
+                message = exception.getClass().getSimpleName();
+            }
+            System.err.println("Could not load guest data from " + dataFile.toAbsolutePath().normalize()
+                    + ": " + message.replaceAll("[\\r\\n]+", " ").trim());
+            System.exit(1);
+            return;
+        }
         BookingTools bookingTools = new BookingTools(bookingStore);
         StdioServerTransportProvider transport = new StdioServerTransportProvider(McpJsonDefaults.getMapper());
 

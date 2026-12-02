@@ -41,7 +41,7 @@ n8n/                         workflow export + code/*.js for Code nodes
 9. Booking changes are kept in memory, loaded from `data/guests.json` at startup, so demos reset on restart.
 
 ## Config and secrets
-- LLM is any OpenAI-compatible Chat Completions endpoint: env vars `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Defaults: **Groq** (`https://api.groq.com/openai/v1`, `qwen/qwen3.8-27b`; backup model `openai/gpt-oss-20b`). Fallback: OpenRouter (`https://openrouter.ai/api/v1`, a `:free` model). GitHub Models is retired; never use `models.github.ai`.
+- LLM is any OpenAI-compatible Chat Completions endpoint: env vars `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Defaults: **Groq** (`https://api.groq.com/openai/v1`, `openai/gpt-oss-20b`; backup model `qwen/qwen3.8-27b`). Fallback: OpenRouter (`https://openrouter.ai/api/v1`, a `:free` model). GitHub Models is retired; never use `models.github.ai`.
 - Secrets live only in `.env` at the repo root (git-ignored). Never hard-code keys, never log them, and never print them in traces.
 - **Never open, read, cat or print `.env`.** Use `.env.example` to learn the variable names.
 - `application.yml` holds the defaults (`agent.max-steps: 6`). Profile `steplimit` sets `agent.max-steps: 1` for the step-limit demo.

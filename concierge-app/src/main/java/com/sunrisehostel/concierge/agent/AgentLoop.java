@@ -13,12 +13,15 @@ import com.sunrisehostel.concierge.llm.LlmResponse;
 import com.sunrisehostel.concierge.llm.ToolCall;
 import com.sunrisehostel.concierge.mcp.ToolGateway;
 import com.sunrisehostel.concierge.mcp.ToolResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class AgentLoop {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AgentLoop.class);
     private static final String LLM_ERROR_REPLY =
             "Sorry, I couldn't reach the assistant service right now. Please try again in a moment.";
     private static final String INVALID_ARGUMENTS_REPLY = "Invalid tool arguments. Send a JSON object.";
@@ -82,6 +85,7 @@ public class AgentLoop {
                 }
             }
         } catch (LlmException exception) {
+            LOGGER.warn("LLM call failed at step {}: {}", stepsUsed + 1, exception.getMessage());
             return new AgentTurn(LLM_ERROR_REPLY, null, false, stepsUsed + 1);
         }
 

@@ -81,7 +81,7 @@ public class BookingTools {
                 .append(", checkout ")
                 .append(guest.checkOut())
                 .append(", status ")
-                .append(guest.status());
+                .append(guest.status().value());
         if (guest.checkedInAt() != null) {
             bookingDetails.append(", checked in at ").append(guest.checkedInAt());
         }
@@ -120,8 +120,7 @@ public class BookingTools {
         LocalDateTime requestedTime;
         try {
             requestedTime = LocalDateTime.parse(requestedTimeText, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-        }
-        catch (DateTimeParseException exception) {
+        } catch (DateTimeParseException exception) {
             return error(INVALID_REQUESTED_TIME);
         }
 
@@ -154,8 +153,7 @@ public class BookingTools {
         }
         try {
             return new BigDecimal(roomValue.toString()).compareTo(BigDecimal.valueOf(guest.room())) == 0;
-        }
-        catch (NumberFormatException exception) {
+        } catch (NumberFormatException exception) {
             return false;
         }
     }
