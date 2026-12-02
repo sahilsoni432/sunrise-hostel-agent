@@ -1,8 +1,10 @@
 package com.sunrisehostel.concierge.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,39 @@ class PropertiesBindingTest {
                     assertThat(context.getStartupFailure())
                             .hasStackTraceContaining("BindValidationException");
                 });
+    }
+
+    @Test
+    void defaultsApprovalAndCopiesRequiredTools() {
+        AgentProperties noApproval = new AgentProperties(1, 0.1, 800, null);
+        assertThat(noApproval.approval().requiredTools()).isEmpty();
+        assertThat(noApproval.requiresApproval("booking_request_checkout")).isFalse();
+
+        List<String> mutableRequiredTools = new ArrayList<>(List.of("booking_request_checkout"));
+        AgentProperties.Approval approval = new AgentProperties.Approval(mutableRequiredTools);
+        mutableRequiredTools.add("booking_request_checkin");
+        AgentProperties properties = new AgentProperties(1, 0.1, 800, approval);
+
+        assertThat(properties.approval().requiredTools()).containsExactly("booking_request_checkout");
+        assertThat(properties.requiresApproval("booking_request_checkout")).isTrue();
+        assertThatThrownBy(() -> properties.approval().requiredTools().add("booking_request_checkin"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void rejectsInvalidTokenAndTemperatureValues() {
+        contextRunner.withPropertyValues("agent.max-tokens=0").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
+        });
+        contextRunner.withPropertyValues("agent.temperature=-0.1").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
+        });
+        contextRunner.withPropertyValues("agent.temperature=2.1").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("BindValidationException");
+        });
     }
 
     @Configuration(proxyBeanMethods = false)

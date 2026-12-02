@@ -1,0 +1,47 @@
+package com.sunrisehostel.concierge.mcp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import java.util.Set;
+
+import com.sunrisehostel.concierge.agent.GuestContext;
+import com.sunrisehostel.concierge.config.McpServerProperties;
+import com.sunrisehostel.concierge.llm.ToolDefinition;
+import org.junit.jupiter.api.Test;
+
+class McpToolGatewayIT {
+
+    private static final Set<String> IDENTITY_PROPERTIES =
+            Set.of("guest_id", "guest", "room", "booking_id");
+
+    @Test
+    void startsRealMcpServerListsToolsAndPassesGuestContextOutOfArguments() {
+        McpServerProperties properties = new McpServerProperties(
+                "../hostel-mcp-server/target/hostel-mcp-server.jar",
+                "../data/guests.json");
+        try (McpToolGateway gateway = new McpToolGateway(properties)) {
+            var tools = gateway.tools();
+            assertThat(tools).isSameAs(gateway.tools()).hasSize(3);
+            assertThat(tools).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
+                    "booking_get_mine",
+                    "booking_request_checkin",
+                    "booking_request_checkout");
+            for (ToolDefinition tool : tools) {
+                Map<?, ?> schema = (Map<?, ?>) tool.parametersSchema();
+                Map<?, ?> schemaProperties = (Map<?, ?>) schema.get("properties");
+                assertThat(schemaProperties.keySet())
+                        .noneMatch(property -> IDENTITY_PROPERTIES.contains(property));
+            }
+
+            ToolResult matchingRoom = gateway.call(
+                    "booking_get_mine", Map.of(), new GuestContext("G1", 305));
+            ToolResult mismatchedRoom = gateway.call(
+                    "booking_get_mine", Map.of(), new GuestContext("G1", 204));
+
+            assertThat(matchingRoom.error()).isFalse();
+            assertThat(matchingRoom.text()).contains("305");
+            assertThat(mismatchedRoom.error()).isTrue();
+        }
+    }
+}

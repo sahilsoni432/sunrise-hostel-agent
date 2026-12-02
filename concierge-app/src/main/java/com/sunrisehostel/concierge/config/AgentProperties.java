@@ -3,7 +3,10 @@ package com.sunrisehostel.concierge.config;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -11,10 +14,22 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("agent")
 public record AgentProperties(
         @Min(1) int maxSteps,
-        double temperature,
-        int maxTokens,
+        @DecimalMin("0.0") @DecimalMax("2.0") double temperature,
+        @Positive int maxTokens,
         @Valid Approval approval) {
 
+    public AgentProperties {
+        approval = approval == null ? new Approval(null) : approval;
+    }
+
+    public boolean requiresApproval(String toolName) {
+        return approval.requiredTools().contains(toolName);
+    }
+
     public record Approval(List<String> requiredTools) {
+
+        public Approval {
+            requiredTools = requiredTools == null ? List.of() : List.copyOf(requiredTools);
+        }
     }
 }

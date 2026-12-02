@@ -21,7 +21,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-public class LlmClient {
+public class LlmClient implements ChatModel {
 
     private static final int MAX_RETRIES = 2;
     private static final Duration MAX_RETRY_WAIT = Duration.ofSeconds(10);
@@ -43,6 +43,7 @@ public class LlmClient {
         this.endpoint = URI.create(properties.baseUrl().replaceAll("/+$", "") + "/chat/completions");
     }
 
+    @Override
     public LlmResponse complete(List<ChatMessage> messages, List<ToolDefinition> tools) {
         if (properties.apiKey() == null || properties.apiKey().isBlank()) {
             throw new LlmException(0, "LLM_API_KEY is not set");

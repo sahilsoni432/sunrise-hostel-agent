@@ -18,3 +18,8 @@ agent:
     required-tools:
       - booking_request_checkin
       - booking_request_checkout
+
+mcp:
+  server:
+    jar-path: hostel-mcp-server/target/hostel-mcp-server.jar
+    data-file: data/guests.json

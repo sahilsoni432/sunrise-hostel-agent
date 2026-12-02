@@ -56,7 +56,7 @@ class LlmClientTest {
         respond(200, SUCCESS_TEXT);
 
         LlmResponse response = client().complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of(new ToolDefinition(
                         "booking_get_mine",
                         "Gets the guest booking",
@@ -82,7 +82,7 @@ class LlmClientTest {
                 """);
 
         LlmResponse response = client().complete(
-                List.of(new ChatMessage("user", "Check me in", List.of(), null)),
+                List.of(ChatMessage.user("Check me in")),
                 List.of());
 
         assertThat(response.content()).isNull();
@@ -101,7 +101,7 @@ class LlmClientTest {
         long startMillis = System.currentTimeMillis();
 
         LlmResponse response = client().complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of());
 
         assertThat(requestCount.get()).isEqualTo(2);
@@ -114,7 +114,7 @@ class LlmClientTest {
         respond(401, "{\"error\":\"unauthorized\"}");
 
         assertThatThrownBy(() -> client().complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of()))
                 .isInstanceOf(LlmException.class)
                 .satisfies(exception -> {
@@ -129,7 +129,7 @@ class LlmClientTest {
     @Test
     void failsFastWhenApiKeyIsBlank() {
         assertThatThrownBy(() -> client(" \t").complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of()))
                 .isInstanceOf(LlmException.class)
                 .satisfies(exception -> {
@@ -145,7 +145,7 @@ class LlmClientTest {
         respondThen(429, "{\"error\":{\"message\":\"too many requests\"}}", "11", SUCCESS_TEXT);
 
         assertThatThrownBy(() -> client().complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of()))
                 .isInstanceOf(LlmException.class)
                 .satisfies(exception -> {
@@ -163,7 +163,7 @@ class LlmClientTest {
                 "error", Map.of("message", providerMessage))));
 
         assertThatThrownBy(() -> client().complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of()))
                 .isInstanceOf(LlmException.class)
                 .satisfies(exception -> {
@@ -206,7 +206,7 @@ class LlmClientTest {
 
     private void assertInvalidResponse() {
         assertThatThrownBy(() -> client().complete(
-                List.of(new ChatMessage("user", "Hi", List.of(), null)),
+                List.of(ChatMessage.user("Hi")),
                 List.of()))
                 .isInstanceOf(LlmException.class)
                 .satisfies(exception -> {
