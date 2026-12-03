@@ -130,9 +130,15 @@ public class ConciergeService {
     private static ChatResult result(AgentTurn turn, SessionTrace trace, long traceCursor) {
         String normalizedReply = normalizeText(turn.reply());
         Map<String, Object> replyData = new LinkedHashMap<>();
-        replyData.put("text", normalizedReply);
         replyData.put("stepsUsed", turn.stepsUsed());
         replyData.put("stoppedByStepLimit", turn.stoppedByStepLimit());
+        boolean awaitingApproval = turn.pendingApproval() != null;
+        if (awaitingApproval) {
+            replyData.put("awaitingApproval", true);
+        } else {
+            replyData.put("text", normalizedReply);
+            replyData.put("awaitingApproval", false);
+        }
         trace.record("final_reply", replyData);
         List<TraceEvent> requestTrace = trace.eventsSince(traceCursor);
         return new ChatResult(

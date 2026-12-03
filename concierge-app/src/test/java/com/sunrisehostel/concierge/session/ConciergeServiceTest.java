@@ -83,7 +83,9 @@ class ConciergeServiceTest {
                 .containsExactly("user_message", "model_call", "final_reply");
         assertThat(result.trace().get(0).turn()).isEqualTo(1);
         assertThat(result.trace().get(0).data()).containsEntry("text", "Hello there");
-        assertThat(result.trace().get(2).data()).containsEntry("text", "Hello guest!");
+        assertThat(result.trace().get(2).data())
+                .containsEntry("text", "Hello guest!")
+                .containsEntry("awaitingApproval", false);
     }
 
     @Test
@@ -101,6 +103,12 @@ class ConciergeServiceTest {
         assertThat(model.calls).isEqualTo(1);
         assertThat(blocked.reply()).isEqualTo("Please approve or reject the pending action first.");
         assertThat(blocked.pendingApproval()).isSameAs(pending.pendingApproval());
+        assertThat(pending.trace().get(pending.trace().size() - 1).data())
+                .containsEntry("awaitingApproval", true)
+                .doesNotContainKey("text");
+        assertThat(blocked.trace().get(blocked.trace().size() - 1).data())
+                .containsEntry("awaitingApproval", true)
+                .doesNotContainKey("text");
     }
 
     @Test

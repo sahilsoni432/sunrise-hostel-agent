@@ -30,16 +30,26 @@
                 <button id="logout-button" class="secondary-button" type="button">Log out</button>
             </div>
 
-            <section id="chat-panel" class="panel chat-panel" aria-label="Concierge chat">
-                <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
-                <p id="thinking" class="thinking" hidden>Thinking…</p>
-                <form id="chat-form" class="chat-form">
-                    <label class="visually-hidden" for="message-input">Your message</label>
-                    <input id="message-input" name="message" type="text" autocomplete="off"
-                           placeholder="How can I help?" required>
-                    <button id="send-button" type="submit">Send</button>
-                </form>
-            </section>
+            <div class="concierge-panels">
+                <section id="chat-panel" class="panel chat-panel" aria-label="Concierge chat">
+                    <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+                    <p id="thinking" class="thinking" hidden>Thinking…</p>
+                    <form id="chat-form" class="chat-form">
+                        <label class="visually-hidden" for="message-input">Your message</label>
+                        <input id="message-input" name="message" type="text" autocomplete="off"
+                               placeholder="How can I help?" required>
+                        <button id="send-button" type="submit">Send</button>
+                    </form>
+                </section>
+
+                <aside id="trace-panel" class="panel trace-panel" aria-label="Agent trace">
+                    <header class="trace-header">
+                        <h2>Agent trace</h2>
+                        <p id="trace-file" class="trace-file" hidden></p>
+                    </header>
+                    <div id="trace-events" class="trace-events" aria-live="polite"></div>
+                </aside>
+            </div>
         </section>
 
         <div id="system-messages" class="system-messages" aria-live="assertive"></div>
