@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -17,7 +18,8 @@ import tools.jackson.databind.ObjectMapper;
 
 public class BookingStore {
 
-    private static final DateTimeFormatter SUCCESS_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter SUCCESS_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("d MMM yyyy 'at' h:mm a", Locale.ENGLISH);
 
     private final Map<String, Guest> guests;
     private final Clock clock;
@@ -61,7 +63,8 @@ public class BookingStore {
         Guest updatedGuest = guest.withStatusAndCheckIn(BookingStatus.CHECKED_IN, requestedTimeValue);
         guests.put(guestId, updatedGuest);
         return UpdateResult.success(updatedGuest,
-                "Check-in confirmed for " + requestedTime.format(SUCCESS_TIME_FORMAT) + ".");
+                "Checked in. Check-in time: " + requestedTime.format(SUCCESS_TIME_FORMAT)
+                        + ". Booking status is now checked-in.");
     }
 
     public synchronized UpdateResult requestCheckOut(
@@ -86,7 +89,8 @@ public class BookingStore {
                 BookingStatus.CHECKED_OUT, requestedTime.toLocalDate().toString(), requestedTimeValue);
         guests.put(guestId, updatedGuest);
         return UpdateResult.success(updatedGuest,
-                "Checkout confirmed for " + requestedTime.format(SUCCESS_TIME_FORMAT) + ".");
+                "Checked out. New checkout time: " + requestedTime.format(SUCCESS_TIME_FORMAT)
+                        + ". Booking status is now checked-out.");
     }
 
     private String validateRequestedTime(Guest guest, LocalDateTime requestedTime) {

@@ -14,18 +14,18 @@ class ApprovalSummaryTest {
     void describesCheckoutTimeInPlainLanguage() {
         assertThat(ApprovalSummary.describe(
                 ToolNames.BOOKING_REQUEST_CHECKOUT,
-                "{\"requested_time\":\"2026-12-05T07:00:00\"}",
+                "{\"requested_time\":\"2026-12-04T07:00:00\"}",
                 OBJECT_MAPPER))
-                .isEqualTo("Check out on Sat 5 Dec 2026 at 07:00");
+                .isEqualTo("Check out on Fri 4 Dec 2026 at 7:00 AM");
     }
 
     @Test
     void describesCheckinTimeInPlainLanguage() {
         assertThat(ApprovalSummary.describe(
                 ToolNames.BOOKING_REQUEST_CHECKIN,
-                "{\"requested_time\":\"2026-12-05T07:00:00\"}",
+                "{\"requested_time\":\"2026-12-04T07:00:00\"}",
                 OBJECT_MAPPER))
-                .isEqualTo("Check in on Sat 5 Dec 2026 at 07:00");
+                .isEqualTo("Check in on Fri 4 Dec 2026 at 7:00 AM");
     }
 
     @Test

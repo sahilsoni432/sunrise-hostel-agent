@@ -10,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class ApprovalSummary {
 
     private static final DateTimeFormatter REQUESTED_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("EEE d MMM yyyy 'at' HH:mm", Locale.ENGLISH);
+            DateTimeFormatter.ofPattern("EEE d MMM yyyy 'at' h:mm a", Locale.ENGLISH);
 
     private ApprovalSummary() {
     }

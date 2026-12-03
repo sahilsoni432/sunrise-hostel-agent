@@ -52,7 +52,8 @@ class BookingToolsTest {
 
         assertThat(checkIn.isError()).isFalse();
         assertThat(checkIn.content()).extracting(content -> ((TextContent) content).text())
-                .containsExactly("Check-in confirmed for 2026-12-08 14:00.");
+                .containsExactly("Checked in. Check-in time: 8 Dec 2026 at 2:00 PM. "
+                        + "Booking status is now checked-in.");
         CallToolResult bookingAfterCheckIn = tools.bookingGetMine(
                 null, request("booking_get_mine", Map.of(), "G3"));
         assertThat(bookingAfterCheckIn.content()).extracting(content -> ((TextContent) content).text())
@@ -62,7 +63,8 @@ class BookingToolsTest {
 
         assertThat(checkOut.isError()).isFalse();
         assertThat(checkOut.content()).extracting(content -> ((TextContent) content).text())
-                .containsExactly("Checkout confirmed for 2026-12-09 10:00.");
+                .containsExactly("Checked out. New checkout time: 9 Dec 2026 at 10:00 AM. "
+                        + "Booking status is now checked-out.");
         assertThat(store.findById("G3")).get().satisfies(guest -> {
             assertThat(guest.status()).isEqualTo(BookingStatus.CHECKED_OUT);
             assertThat(guest.checkedInAt()).isEqualTo("2026-12-08T14:00:00");

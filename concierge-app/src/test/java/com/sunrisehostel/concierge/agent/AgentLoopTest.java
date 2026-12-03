@@ -142,14 +142,14 @@ class AgentLoopTest {
         assertThat(turn.pendingApproval().toolName()).isEqualTo(ToolNames.BOOKING_REQUEST_CHECKOUT);
         assertThat(turn.pendingApproval().argumentsJson()).isEqualTo(approvalCall.argumentsJson());
         assertThat(turn.pendingApproval().approvalId()).isNotBlank();
-        assertThat(turn.pendingApproval().summary()).isEqualTo("Check out on Thu 3 Dec 2026 at 10:00");
+        assertThat(turn.pendingApproval().summary()).isEqualTo("Check out on Thu 3 Dec 2026 at 10:00 AM");
         assertThat(history).contains(ChatMessage.tool("lookup-2", NOT_RUN_MESSAGE));
         assertThat(history).noneMatch(message -> approvalCall.id().equals(message.toolCallId()));
         assertThat(trace.events).extracting(RecordedEvent::type)
                 .containsExactly("model_call", "tool_call", "approval_requested", "tool_skipped");
         assertThat(trace.events.get(2).data())
                 .containsEntry("tool", ToolNames.BOOKING_REQUEST_CHECKOUT)
-                .containsEntry("summary", "Check out on Thu 3 Dec 2026 at 10:00");
+                .containsEntry("summary", "Check out on Thu 3 Dec 2026 at 10:00 AM");
         assertThat(trace.events.get(3).data())
                 .containsEntry("tool", ToolNames.BOOKING_GET_MINE)
                 .containsEntry("reason", NOT_RUN_MESSAGE);
