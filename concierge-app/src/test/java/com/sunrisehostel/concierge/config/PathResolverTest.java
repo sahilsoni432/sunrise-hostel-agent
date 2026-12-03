@@ -38,4 +38,44 @@ class PathResolverTest {
         assertThat(PathResolver.resolve(absolutePath.toString(), workingDirectory))
                 .isEqualTo(absolutePath);
     }
+
+    @Test
+    void resolvesOutputDirectoryFromRepositoryRootWhenStartedThere() throws IOException {
+        Path projectRoot = createProjectRoot(temporaryDirectory.resolve("project"));
+
+        assertThat(PathResolver.resolveOutputDirectory("traces", projectRoot))
+                .isEqualTo(projectRoot.resolve("traces"));
+    }
+
+    @Test
+    void resolvesOutputDirectoryFromConciergeAppToRepositoryRoot() throws IOException {
+        Path projectRoot = createProjectRoot(temporaryDirectory.resolve("project"));
+        Path workingDirectory = projectRoot.resolve("concierge-app");
+
+        assertThat(PathResolver.resolveOutputDirectory("traces", workingDirectory))
+                .isEqualTo(projectRoot.resolve("traces"));
+    }
+
+    @Test
+    void preservesNormalizedAbsoluteOutputDirectory() throws IOException {
+        Path workingDirectory = Files.createDirectory(temporaryDirectory.resolve("unrelated"));
+        Path absolutePath = temporaryDirectory.resolve("absolute").resolve("..").resolve("traces");
+
+        assertThat(PathResolver.resolveOutputDirectory(absolutePath.toString(), workingDirectory))
+                .isEqualTo(temporaryDirectory.resolve("traces"));
+    }
+
+    @Test
+    void resolvesOutputDirectoryInsideUnrelatedWorkingDirectory() throws IOException {
+        Path workingDirectory = Files.createDirectory(temporaryDirectory.resolve("unrelated"));
+
+        assertThat(PathResolver.resolveOutputDirectory("traces", workingDirectory))
+                .isEqualTo(workingDirectory.resolve("traces"));
+    }
+
+    private static Path createProjectRoot(Path projectRoot) throws IOException {
+        Files.createDirectories(projectRoot.resolve("concierge-app"));
+        Files.createFile(projectRoot.resolve("pom.xml"));
+        return projectRoot;
+    }
 }

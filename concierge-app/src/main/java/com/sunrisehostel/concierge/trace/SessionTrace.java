@@ -54,7 +54,9 @@ public class SessionTrace implements TraceRecorder {
         Path traceFile = null;
         String traceFileName = null;
         try {
-            Path directory = PathResolver.resolveFromWorkingDirectory(properties.dir());
+            Path directory = PathResolver.resolveOutputDirectory(
+                    properties.dir(),
+                    Path.of("").toAbsolutePath().normalize());
             Files.createDirectories(directory);
             String timestamp = FILE_TIMESTAMP.withZone(clock.getZone()).format(clock.instant());
             traceFileName = timestamp + "-" + guestId + "-"

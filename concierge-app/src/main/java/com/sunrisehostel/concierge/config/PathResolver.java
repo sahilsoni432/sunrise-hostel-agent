@@ -23,4 +23,32 @@ public final class PathResolver {
     public static Path resolveFromWorkingDirectory(String configured) {
         return resolve(configured, Path.of("").toAbsolutePath().normalize());
     }
+
+    public static Path projectRoot(Path workingDirectory) {
+        Path directory = Objects.requireNonNull(workingDirectory, "workingDirectory")
+                .toAbsolutePath()
+                .normalize();
+        if (isProjectRoot(directory)) {
+            return directory;
+        }
+
+        Path parentDirectory = directory.getParent();
+        if (parentDirectory != null && isProjectRoot(parentDirectory)) {
+            return parentDirectory;
+        }
+        return directory;
+    }
+
+    public static Path resolveOutputDirectory(String configured, Path workingDirectory) {
+        Path configuredPath = Path.of(Objects.requireNonNull(configured, "configured"));
+        if (configuredPath.isAbsolute()) {
+            return configuredPath.normalize();
+        }
+        return projectRoot(workingDirectory).resolve(configuredPath).normalize();
+    }
+
+    private static boolean isProjectRoot(Path directory) {
+        return Files.isRegularFile(directory.resolve("pom.xml"))
+                && Files.isDirectory(directory.resolve("concierge-app"));
+    }
 }
