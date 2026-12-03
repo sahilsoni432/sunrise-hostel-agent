@@ -25,7 +25,14 @@ public class AgentLoop {
     private static final Logger LOGGER = LoggerFactory.getLogger(AgentLoop.class);
     private static final String LLM_ERROR_REPLY =
             "Sorry, I couldn't reach the assistant service right now. Please try again in a moment.";
+    private static final String LLM_RATE_LIMIT_REPLY =
+            "The assistant is busy right now. Please wait a few seconds and try again.";
+    private static final String APPROVED_TOOL_FALLBACK_SUFFIX =
+            " (The assistant is busy right now, so this is the direct result from the booking system.)";
     private static final String INVALID_ARGUMENTS_REPLY = "Invalid tool arguments. Send a JSON object.";
+    private static final String REJECTED_TOOL_RESULT =
+            "Guest rejected this action, so nothing was changed. This only applies to this one request; "
+                    + "a new request from the guest is handled as new.";
 
     private final ChatModel chatModel;
     private final ToolGateway toolGateway;
@@ -46,7 +53,7 @@ public class AgentLoop {
     public AgentTurn run(List<ChatMessage> history, GuestContext context) {
         Objects.requireNonNull(history, "history");
         Objects.requireNonNull(context, "context");
-        return runSteps(history, context);
+        return runSteps(history, context, null);
     }
 
     public AgentTurn resume(
@@ -63,20 +70,21 @@ public class AgentLoop {
                 pending.approvalId(),
                 pending.toolName(),
                 approved ? "approved" : "rejected");
+        String approvedToolResult = null;
         if (approved) {
-            executeTool(
+            approvedToolResult = executeTool(
                     history,
                     pending.toolCallId(),
                     pending.toolName(),
                     pending.argumentsJson(),
                     context);
         } else {
-            history.add(ChatMessage.tool(pending.toolCallId(), "Guest rejected this action."));
+            history.add(ChatMessage.tool(pending.toolCallId(), REJECTED_TOOL_RESULT));
         }
-        return runSteps(history, context);
+        return runSteps(history, context, approvedToolResult);
     }
 
-    private void executeTool(
+    private String executeTool(
             List<ChatMessage> history,
             String toolCallId,
             String toolName,
@@ -85,21 +93,25 @@ public class AgentLoop {
         Map<String, Object> arguments = parseArguments(argumentsJson);
         if (arguments == null) {
             history.add(ChatMessage.tool(toolCallId, INVALID_ARGUMENTS_REPLY));
-            return;
+            return null;
         }
 
         ToolResult result = toolGateway.call(toolName, arguments, context);
         String toolText = result.error() ? "ERROR: " + result.text() : result.text();
         history.add(ChatMessage.tool(toolCallId, toolText));
+        return result.text();
     }
 
-    private AgentTurn runSteps(List<ChatMessage> history, GuestContext context) {
+    private AgentTurn runSteps(List<ChatMessage> history, GuestContext context, String approvedToolResult) {
         int stepsUsed = 0;
         try {
             for (; stepsUsed < agentProperties.maxSteps(); stepsUsed++) {
                 LlmResponse response = chatModel.complete(history, toolGateway.tools());
                 List<ToolCall> toolCalls = response.toolCalls();
                 if (toolCalls == null || toolCalls.isEmpty()) {
+                    if (response.content() == null || response.content().isBlank()) {
+                        continue;
+                    }
                     history.add(ChatMessage.assistant(response.content(), List.of()));
                     return new AgentTurn(response.content(), null, false, stepsUsed + 1);
                 }
@@ -121,7 +133,10 @@ public class AgentLoop {
             }
         } catch (LlmException exception) {
             LOGGER.warn("LLM call failed at step {}: {}", stepsUsed + 1, exception.getMessage());
-            return new AgentTurn(LLM_ERROR_REPLY, null, false, stepsUsed + 1);
+            String reply = approvedToolResult != null
+                    ? approvedToolResult + APPROVED_TOOL_FALLBACK_SUFFIX
+                    : exception.status() == 429 ? LLM_RATE_LIMIT_REPLY : LLM_ERROR_REPLY;
+            return new AgentTurn(reply, null, false, stepsUsed + 1);
         }
 
         int maxSteps = agentProperties.maxSteps();

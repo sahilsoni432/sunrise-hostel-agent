@@ -37,6 +37,8 @@ class GuestDirectoryTest {
                 .containsExactly("G1", "G2");
         assertThat(directory.contextFor("G1")).contains(new GuestContext("G1", 305));
         assertThat(directory.contextFor("missing")).isEmpty();
+        assertThat(directory.find("G1")).contains(directory.guests().get(0));
+        assertThat(directory.find("missing")).isEmpty();
         assertThat(directory.guests()).isUnmodifiable();
     }
 }

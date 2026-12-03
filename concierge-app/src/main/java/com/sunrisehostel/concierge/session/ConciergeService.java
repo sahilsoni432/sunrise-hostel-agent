@@ -42,7 +42,7 @@ public class ConciergeService {
         Objects.requireNonNull(session, "session");
         synchronized (session) {
             if (message == null || message.isBlank() || message.length() > agentProperties.maxMessageLength()) {
-                throw new IllegalArgumentException(
+                throw new InvalidMessageException(
                         "Please type a message of up to " + agentProperties.maxMessageLength() + " characters.");
             }
             if (session.pendingApproval() != null) {

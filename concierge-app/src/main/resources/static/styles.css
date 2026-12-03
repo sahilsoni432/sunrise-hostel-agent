@@ -1,0 +1,297 @@
+:root {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #28231f;
+    background: #fffaf4;
+    font-synthesis: none;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.7rem 1.1rem;
+    color: #fff;
+    background: #f28c28;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background: #df7615;
+}
+
+button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.page-column {
+    width: min(100% - 2rem, 760px);
+    margin: 0 auto;
+    padding: 2rem 0 3rem;
+}
+
+.site-header {
+    margin-bottom: 1.5rem;
+    text-align: center;
+}
+
+.site-header h1 {
+    margin: 0;
+    color: #7d4617;
+    font-size: clamp(1.7rem, 5vw, 2.3rem);
+}
+
+.panel {
+    border: 1px solid #f0dfcc;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 26px rgb(83 55 27 / 7%);
+}
+
+.login-card {
+    max-width: 460px;
+    margin: 2rem auto;
+    padding: 1.5rem;
+}
+
+.login-card h2 {
+    margin-top: 0;
+}
+
+.login-card form {
+    display: grid;
+    gap: 0.65rem;
+}
+
+input,
+select {
+    min-width: 0;
+    border: 1px solid #d6c9bb;
+    border-radius: 8px;
+    padding: 0.75rem;
+    background: #fff;
+}
+
+input:focus,
+select:focus,
+button:focus-visible {
+    outline: 3px solid rgb(242 140 40 / 35%);
+    outline-offset: 2px;
+}
+
+.login-note {
+    margin: 1rem 0 0;
+    color: #6f655c;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.session-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    border-left: 4px solid #f28c28;
+    border-radius: 8px;
+    padding: 0.65rem 0.9rem;
+    background: #fff0df;
+}
+
+.session-banner p {
+    margin: 0;
+    font-weight: 600;
+}
+
+.secondary-button {
+    color: #5a4432;
+    background: #eee5dc;
+}
+
+.secondary-button:hover:not(:disabled) {
+    background: #e0d3c6;
+}
+
+.chat-panel {
+    padding: 1rem;
+}
+
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-height: 300px;
+    max-height: min(62vh, 620px);
+    overflow-y: auto;
+    padding: 0.25rem 0.1rem 1rem;
+}
+
+.welcome-hint {
+    align-self: flex-start;
+    margin: 0.25rem 0;
+    color: #82776e;
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.message-bubble {
+    width: fit-content;
+    max-width: min(88%, 600px);
+    border-radius: 14px;
+    padding: 0.8rem 1rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.user-bubble {
+    align-self: flex-end;
+    color: #fff;
+    background: #b86418;
+    border-bottom-right-radius: 4px;
+}
+
+.agent-reply {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+}
+
+.agent-bubble {
+    color: #342c25;
+    background: #f4eee8;
+    border-bottom-left-radius: 4px;
+}
+
+.step-count,
+.approval-tool {
+    color: #82776e;
+    font-size: 0.78rem;
+}
+
+.step-limit-badge {
+    border-radius: 999px;
+    padding: 0.25rem 0.6rem;
+    color: #a12121;
+    background: #fde8e8;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.approval-card {
+    width: min(100%, 560px);
+    border: 1px solid #efb668;
+    border-radius: 12px;
+    padding: 1rem;
+    background: #fff8ed;
+}
+
+.approval-card h3 {
+    margin: 0 0 0.45rem;
+    color: #85490f;
+}
+
+.approval-card p {
+    margin: 0 0 0.55rem;
+    line-height: 1.5;
+}
+
+.approval-actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+}
+
+.approval-status {
+    margin: 0 !important;
+    font-weight: 700;
+}
+
+.approval-status-approved {
+    color: #436b36;
+}
+
+.approval-status-rejected {
+    color: #b04a3a;
+}
+
+.approval-status-invalid {
+    color: #777;
+}
+
+.chat-form {
+    display: flex;
+    gap: 0.65rem;
+    border-top: 1px solid #eee4da;
+    padding-top: 1rem;
+}
+
+.chat-form input {
+    flex: 1;
+}
+
+.thinking {
+    margin: 0 0 0.8rem;
+    color: #74675b;
+    font-size: 0.9rem;
+}
+
+.system-messages {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.system-line {
+    margin: 0;
+    border: 1px solid #f3c3c3;
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    color: #a12121;
+    background: #fff0f0;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 520px) {
+    .page-column {
+        width: min(100% - 1rem, 760px);
+        padding-top: 1.25rem;
+    }
+
+    .chat-panel {
+        padding: 0.7rem;
+    }
+
+    .chat-messages {
+        min-height: 240px;
+    }
+}

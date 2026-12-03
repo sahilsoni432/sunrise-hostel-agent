@@ -11,7 +11,7 @@ public final class ConciergeSession {
 
     private final GuestContext guestContext;
     private final List<ChatMessage> history;
-    private PendingApproval pendingApproval;
+    private volatile PendingApproval pendingApproval;
 
     ConciergeSession(GuestContext guestContext, String systemPrompt) {
         this.guestContext = guestContext;

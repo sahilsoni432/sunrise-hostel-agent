@@ -4,6 +4,11 @@ spring:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
 
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+
 app:
   time-zone: Asia/Kolkata
 

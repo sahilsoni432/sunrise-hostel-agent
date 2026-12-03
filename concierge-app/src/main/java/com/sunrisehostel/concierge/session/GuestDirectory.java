@@ -39,10 +39,14 @@ public class GuestDirectory {
         return guests;
     }
 
-    public Optional<GuestContext> contextFor(String guestId) {
+    public Optional<GuestSummary> find(String guestId) {
         return guests.stream()
                 .filter(guest -> guest.id().equals(guestId))
-                .findFirst()
+                .findFirst();
+    }
+
+    public Optional<GuestContext> contextFor(String guestId) {
+        return find(guestId)
                 .map(guest -> new GuestContext(guest.id(), guest.room()));
     }
 }

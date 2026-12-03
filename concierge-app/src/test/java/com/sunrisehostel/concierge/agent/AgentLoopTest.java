@@ -56,6 +56,38 @@ class AgentLoopTest {
     }
 
     @Test
+    void retriesBlankModelAnswerAndReturnsNextNonBlankAnswer() {
+        FakeChatModel model = new FakeChatModel(
+                () -> response(null),
+                () -> response("Your booking is in room 305."));
+        AgentLoop loop = new AgentLoop(
+                model, new FakeToolGateway(), properties(3, List.of()), OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+
+        assertThat(turn.reply()).isEqualTo("Your booking is in room 305.");
+        assertThat(turn.stepsUsed()).isEqualTo(2);
+        assertThat(turn.stoppedByStepLimit()).isFalse();
+        assertThat(history).containsExactly(ChatMessage.assistant("Your booking is in room 305.", List.of()));
+    }
+
+    @Test
+    void blankModelAnswersUseTheNormalStepLimitReply() {
+        FakeChatModel model = new FakeChatModel(() -> response(" \t "));
+        AgentLoop loop = new AgentLoop(
+                model, new FakeToolGateway(), properties(2, List.of()), OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+
+        assertThat(turn.reply()).contains("after 2 steps");
+        assertThat(turn.stepsUsed()).isEqualTo(2);
+        assertThat(turn.stoppedByStepLimit()).isTrue();
+        assertThat(history).isEmpty();
+    }
+
+    @Test
     void executesToolWithGuestContextAndReturnsFinalAnswer() {
         ToolCall toolCall = new ToolCall("call-42", ToolNames.BOOKING_GET_MINE, "{}");
         FakeChatModel model = new FakeChatModel(
@@ -129,6 +161,31 @@ class AgentLoopTest {
     }
 
     @Test
+    void approvingReturnsToolResultIfFollowUpLlmCallFails() {
+        String toolResult = "The booking system could not complete the check-in request.";
+        FakeChatModel model = new FakeChatModel(
+                () -> response(null, new ToolCall(
+                        "checkin-call",
+                        ToolNames.BOOKING_REQUEST_CHECKIN,
+                        "{\"requested_time\":\"2026-12-05T07:00:00\"}")),
+                () -> {
+                    throw new LlmException(503, "Unavailable");
+                });
+        FakeToolGateway gateway = new FakeToolGateway(new ToolResult(toolResult, true));
+        AgentLoop loop = new AgentLoop(
+                model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKIN)), OBJECT_MAPPER);
+        List<ChatMessage> history = new ArrayList<>();
+
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true);
+
+        assertThat(resumedTurn.reply()).isEqualTo(toolResult
+                + " (The assistant is busy right now, so this is the direct result from the booking system.)");
+        assertThat(history).contains(ChatMessage.tool("checkin-call", "ERROR: " + toolResult));
+        assertThat(gateway.calls).isEqualTo(1);
+    }
+
+    @Test
     void approvingPendingCallWithInvalidArgumentsDoesNotCallGateway() {
         FakeChatModel model = new FakeChatModel(
                 () -> response(null, new ToolCall(
@@ -164,7 +221,10 @@ class AgentLoopTest {
         AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), false);
 
         assertThat(gateway.calls).isZero();
-        assertThat(history).contains(ChatMessage.tool("checkin-call", "Guest rejected this action."));
+        assertThat(history).contains(ChatMessage.tool(
+                "checkin-call",
+                "Guest rejected this action, so nothing was changed. This only applies to this one request; "
+                        + "a new request from the guest is handled as new."));
         assertThat(resumedTurn.reply()).isEqualTo("I won't make that change.");
         assertThat(model.calls).isEqualTo(2);
         assertEveryAssistantToolCallHasOneToolReply(history);
@@ -242,6 +302,20 @@ class AgentLoopTest {
 
         assertThat(turn.reply())
                 .isEqualTo("Sorry, I couldn't reach the assistant service right now. Please try again in a moment.");
+    }
+
+    @Test
+    void returnsRateLimitReplyWhenLlmThrows429() {
+        FakeChatModel model = new FakeChatModel(() -> {
+            throw new LlmException(429, "Rate limited");
+        });
+        AgentLoop loop = new AgentLoop(
+                model, new FakeToolGateway(), properties(3, List.of()), OBJECT_MAPPER);
+
+        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT);
+
+        assertThat(turn.reply())
+                .isEqualTo("The assistant is busy right now. Please wait a few seconds and try again.");
     }
 
     private static AgentProperties properties(int maxSteps, List<String> approvalTools) {

@@ -114,10 +114,10 @@ class ConciergeServiceTest {
         ConciergeSession session = service.start("G1");
 
         assertThatThrownBy(() -> service.chat(session, " \t"))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidMessageException.class)
                 .hasMessage("Please type a message of up to 4 characters.");
         assertThatThrownBy(() -> service.chat(session, "12345"))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidMessageException.class)
                 .hasMessage("Please type a message of up to 4 characters.");
     }
 
