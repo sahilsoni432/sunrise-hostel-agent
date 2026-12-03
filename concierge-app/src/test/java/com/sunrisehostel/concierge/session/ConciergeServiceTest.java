@@ -26,6 +26,7 @@ import com.sunrisehostel.concierge.llm.ToolCall;
 import com.sunrisehostel.concierge.llm.ToolDefinition;
 import com.sunrisehostel.concierge.mcp.ToolGateway;
 import com.sunrisehostel.concierge.mcp.ToolResult;
+import com.sunrisehostel.concierge.trace.TraceEvent;
 import com.sunrisehostel.concierge.agent.SystemPromptFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -66,6 +67,23 @@ class ConciergeServiceTest {
         assertThat(model.receivedMessages.get(1))
                 .contains(ChatMessage.user("first message"))
                 .contains(ChatMessage.assistant("First reply", List.of()));
+    }
+
+    @Test
+    void includesNormalizedTurnEventsInChatResult() throws IOException {
+        ConciergeService service = service(
+                new FakeChatModel(() -> response("Hello guest!")),
+                properties(6, 1000, List.of()),
+                fixedClock());
+        ConciergeSession session = service.start("G1");
+
+        ChatResult result = service.chat(session, "Hello\u00A0there");
+
+        assertThat(result.trace()).extracting(TraceEvent::type)
+                .containsExactly("user_message", "model_call", "final_reply");
+        assertThat(result.trace().get(0).turn()).isEqualTo(1);
+        assertThat(result.trace().get(0).data()).containsEntry("text", "Hello there");
+        assertThat(result.trace().get(2).data()).containsEntry("text", "Hello guest!");
     }
 
     @Test
@@ -200,11 +218,12 @@ class ConciergeServiceTest {
             AgentProperties properties,
             Clock clock) throws IOException {
         Path guestFile = Files.writeString(temporaryDirectory.resolve("guests.json"), GUESTS_JSON);
+        JsonMapper jsonMapper = JsonMapper.builder().build();
         GuestDirectory directory = new GuestDirectory(
                 new McpServerProperties(null, guestFile.toString()),
-                JsonMapper.builder().build());
-        AgentLoop loop = new AgentLoop(model, gateway, properties, JsonMapper.builder().build());
-        return new ConciergeService(directory, new SystemPromptFactory(clock), loop, properties);
+                jsonMapper);
+        AgentLoop loop = new AgentLoop(model, gateway, properties, jsonMapper);
+        return new ConciergeService(directory, new SystemPromptFactory(clock), loop, properties, clock, jsonMapper);
     }
 
     private static AgentProperties properties(int maxMessages, int maxLength, List<String> approvalTools) {
@@ -214,7 +233,8 @@ class ConciergeServiceTest {
                 800,
                 new AgentProperties.Approval(approvalTools),
                 new AgentProperties.Memory(maxMessages),
-                maxLength);
+                maxLength,
+                new AgentProperties.Trace(false, "traces"));
     }
 
     private static Clock fixedClock() {

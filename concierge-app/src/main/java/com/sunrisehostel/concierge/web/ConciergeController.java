@@ -10,6 +10,8 @@ import com.sunrisehostel.concierge.session.ConciergeSession;
 import com.sunrisehostel.concierge.session.GuestDirectory;
 import com.sunrisehostel.concierge.session.GuestSummary;
 import com.sunrisehostel.concierge.session.UnknownGuestException;
+import com.sunrisehostel.concierge.trace.SessionTrace;
+import com.sunrisehostel.concierge.trace.TraceEvent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -68,6 +70,12 @@ public class ConciergeController {
                 pendingApprovalSummary(conciergeSession.pendingApproval()));
     }
 
+    @GetMapping("/trace")
+    public TraceResponse trace(HttpServletRequest request) {
+        SessionTrace trace = session(request).trace();
+        return new TraceResponse(trace.fileName(), trace.events());
+    }
+
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest body, HttpServletRequest request) {
         return chatResponse(conciergeService.chat(session(request), body.message()));
@@ -111,7 +119,8 @@ public class ConciergeController {
                 result.reply(),
                 pendingApprovalSummary(result.pendingApproval()),
                 result.stoppedByStepLimit(),
-                result.stepsUsed());
+                result.stepsUsed(),
+                result.trace());
     }
 
     private static PendingApprovalSummary pendingApprovalSummary(PendingApproval approval) {
@@ -150,6 +159,10 @@ public class ConciergeController {
             String reply,
             PendingApprovalSummary pendingApproval,
             boolean stoppedByStepLimit,
-            int stepsUsed) {
+            int stepsUsed,
+            List<TraceEvent> trace) {
+    }
+
+    public record TraceResponse(String file, List<TraceEvent> events) {
     }
 }

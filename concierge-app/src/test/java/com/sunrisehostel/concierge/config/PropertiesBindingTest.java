@@ -43,7 +43,8 @@ class PropertiesBindingTest {
                                     "booking_request_checkin",
                                     "booking_request_checkout")),
                             new AgentProperties.Memory(40),
-                            1000));
+                            1000,
+                            new AgentProperties.Trace(true, "traces")));
                 });
     }
 
@@ -100,7 +101,7 @@ class PropertiesBindingTest {
     @Test
     void defaultsApprovalAndCopiesRequiredTools() {
         AgentProperties noApproval =
-                new AgentProperties(1, 0.1, 800, null, null, 1000);
+                new AgentProperties(1, 0.1, 800, null, null, 1000, null);
         assertThat(noApproval.memory().maxMessages()).isEqualTo(40);
         assertThat(noApproval.approval().requiredTools()).isEmpty();
         assertThat(noApproval.requiresApproval("booking_request_checkout")).isFalse();
@@ -109,7 +110,7 @@ class PropertiesBindingTest {
         AgentProperties.Approval approval = new AgentProperties.Approval(mutableRequiredTools);
         mutableRequiredTools.add("booking_request_checkin");
         AgentProperties properties =
-                new AgentProperties(1, 0.1, 800, approval, new AgentProperties.Memory(40), 1000);
+                new AgentProperties(1, 0.1, 800, approval, new AgentProperties.Memory(40), 1000, null);
 
         assertThat(properties.approval().requiredTools()).containsExactly("booking_request_checkout");
         assertThat(properties.requiresApproval("booking_request_checkout")).isTrue();

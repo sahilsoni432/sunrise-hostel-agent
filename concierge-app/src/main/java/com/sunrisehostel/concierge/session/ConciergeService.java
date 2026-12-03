@@ -1,6 +1,9 @@
 package com.sunrisehostel.concierge.session;
 
+import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import com.sunrisehostel.concierge.agent.AgentLoop;
@@ -9,6 +12,9 @@ import com.sunrisehostel.concierge.agent.PendingApproval;
 import com.sunrisehostel.concierge.agent.SystemPromptFactory;
 import com.sunrisehostel.concierge.config.AgentProperties;
 import com.sunrisehostel.concierge.llm.ChatMessage;
+import com.sunrisehostel.concierge.trace.SessionTrace;
+import com.sunrisehostel.concierge.trace.TraceEvent;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -20,22 +26,29 @@ public class ConciergeService {
     private final SystemPromptFactory systemPromptFactory;
     private final AgentLoop agentLoop;
     private final AgentProperties agentProperties;
+    private final Clock clock;
+    private final JsonMapper jsonMapper;
 
     public ConciergeService(
             GuestDirectory guestDirectory,
             SystemPromptFactory systemPromptFactory,
             AgentLoop agentLoop,
-            AgentProperties agentProperties) {
+            AgentProperties agentProperties,
+            Clock clock,
+            JsonMapper jsonMapper) {
         this.guestDirectory = guestDirectory;
         this.systemPromptFactory = systemPromptFactory;
         this.agentLoop = agentLoop;
         this.agentProperties = agentProperties;
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.jsonMapper = Objects.requireNonNull(jsonMapper, "jsonMapper");
     }
 
     public ConciergeSession start(String guestId) {
         var guestContext = guestDirectory.contextFor(guestId)
                 .orElseThrow(() -> new UnknownGuestException(guestId));
-        return new ConciergeSession(guestContext, systemPromptFactory.build());
+        SessionTrace trace = new SessionTrace(guestId, clock, jsonMapper, agentProperties.trace());
+        return new ConciergeSession(guestContext, systemPromptFactory.build(), trace);
     }
 
     public ChatResult chat(ConciergeSession session, String message) {
@@ -45,18 +58,24 @@ public class ConciergeService {
                 throw new InvalidMessageException(
                         "Please type a message of up to " + agentProperties.maxMessageLength() + " characters.");
             }
+            SessionTrace trace = session.trace();
+            long traceCursor = trace.eventCursor();
+            trace.record("user_message", Map.of("text", normalizeText(message)));
             if (session.pendingApproval() != null) {
-                return new ChatResult(PENDING_APPROVAL_REPLY, session.pendingApproval(), false, 0);
+                return result(
+                        new AgentTurn(PENDING_APPROVAL_REPLY, session.pendingApproval(), false, 0),
+                        trace,
+                        traceCursor);
             }
 
             List<ChatMessage> history = session.history();
             history.set(0, ChatMessage.system(systemPromptFactory.build()));
             history.add(ChatMessage.user(message));
             trimHistory(history);
-            AgentTurn turn = agentLoop.run(history, session.guestContext());
+            AgentTurn turn = agentLoop.run(history, session.guestContext(), trace);
             session.pendingApproval(turn.pendingApproval());
             trimHistory(history);
-            return result(turn);
+            return result(turn, trace, traceCursor);
         }
     }
 
@@ -68,15 +87,23 @@ public class ConciergeService {
                 throw new ApprovalNotFoundException(approvalId);
             }
 
+            SessionTrace trace = session.trace();
+            long traceCursor = trace.eventCursor();
+            Map<String, Object> decisionData = new LinkedHashMap<>();
+            decisionData.put("approvalId", pendingApproval.approvalId());
+            decisionData.put("tool", pendingApproval.toolName());
+            decisionData.put("decision", approved ? "approved" : "rejected");
+            trace.record("approval_decision", decisionData);
             session.pendingApproval(null);
             AgentTurn turn = agentLoop.resume(
                     session.history(),
                     session.guestContext(),
                     pendingApproval,
-                    approved);
+                    approved,
+                    trace);
             session.pendingApproval(turn.pendingApproval());
             trimHistory(session.history());
-            return result(turn);
+            return result(turn, trace, traceCursor);
         }
     }
 
@@ -100,15 +127,23 @@ public class ConciergeService {
         }
     }
 
-    private static ChatResult result(AgentTurn turn) {
+    private static ChatResult result(AgentTurn turn, SessionTrace trace, long traceCursor) {
+        String normalizedReply = normalizeText(turn.reply());
+        Map<String, Object> replyData = new LinkedHashMap<>();
+        replyData.put("text", normalizedReply);
+        replyData.put("stepsUsed", turn.stepsUsed());
+        replyData.put("stoppedByStepLimit", turn.stoppedByStepLimit());
+        trace.record("final_reply", replyData);
+        List<TraceEvent> requestTrace = trace.eventsSince(traceCursor);
         return new ChatResult(
-                normalizeReply(turn.reply()),
+                normalizedReply,
                 turn.pendingApproval(),
                 turn.stoppedByStepLimit(),
-                turn.stepsUsed());
+                turn.stepsUsed(),
+                requestTrace);
     }
 
-    private static String normalizeReply(String reply) {
+    private static String normalizeText(String reply) {
         if (reply == null) {
             return null;
         }

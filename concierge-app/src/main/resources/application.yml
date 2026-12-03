@@ -29,6 +29,9 @@ agent:
     required-tools:
       - booking_request_checkin
       - booking_request_checkout
+  trace:
+    enabled: true
+    dir: traces
 
 mcp:
   server:

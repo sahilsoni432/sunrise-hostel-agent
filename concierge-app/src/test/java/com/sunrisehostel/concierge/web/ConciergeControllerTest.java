@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.sunrisehostel.concierge.agent.GuestContext;
@@ -19,6 +20,8 @@ import com.sunrisehostel.concierge.session.ConciergeSession;
 import com.sunrisehostel.concierge.session.GuestDirectory;
 import com.sunrisehostel.concierge.session.GuestSummary;
 import com.sunrisehostel.concierge.session.UnknownGuestException;
+import com.sunrisehostel.concierge.trace.SessionTrace;
+import com.sunrisehostel.concierge.trace.TraceEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,7 +92,16 @@ class ConciergeControllerTest {
         ConciergeSession session = session();
         when(conciergeService.start(GUEST_ID)).thenReturn(session);
         when(conciergeService.chat(eq(session), eq("Hello")))
-                .thenReturn(new ChatResult("Welcome!", null, false, 2));
+                .thenReturn(new ChatResult(
+                        "Welcome!",
+                        null,
+                        false,
+                        2,
+                        List.of(new TraceEvent(
+                                "2026-12-03T15:04:05+05:30",
+                                1,
+                                "final_reply",
+                                Map.of("text", "Welcome!")))));
         MockHttpSession httpSession = login();
 
         mockMvc.perform(post("/api/chat").session(httpSession).contentType("application/json")
@@ -97,6 +109,7 @@ class ConciergeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reply").value("Welcome!"))
                 .andExpect(jsonPath("$.stepsUsed").value(2))
+                .andExpect(jsonPath("$.trace[0].type").value("final_reply"))
                 .andExpect(jsonPath("$.argumentsJson").doesNotExist());
     }
 
@@ -200,6 +213,29 @@ class ConciergeControllerTest {
                 .andExpect(jsonPath("$.pendingApproval.toolName").value("booking_request_checkout"))
                 .andExpect(jsonPath("$.pendingApproval.argumentsJson").doesNotExist())
                 .andExpect(jsonPath("$.pendingApproval.toolCallId").doesNotExist());
+    }
+
+    @Test
+    void traceEndpointRequiresLogin() throws Exception {
+        mockMvc.perform(get("/api/trace"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Please log in first."));
+    }
+
+    @Test
+    void traceEndpointReturnsFileNameAndEventsForSession() throws Exception {
+        ConciergeSession session = session();
+        SessionTrace trace = org.mockito.Mockito.mock(SessionTrace.class);
+        when(session.trace()).thenReturn(trace);
+        when(trace.fileName()).thenReturn("20261203-150405-G1-12345678.jsonl");
+        when(trace.events()).thenReturn(List.of(
+                new TraceEvent("2026-12-03T15:04:05+05:30", 1, "user_message", Map.of("text", "Hello"))));
+
+        mockMvc.perform(get("/api/trace").session(sessionHttp(session)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.file").value("20261203-150405-G1-12345678.jsonl"))
+                .andExpect(jsonPath("$.events[0].type").value("user_message"))
+                .andExpect(jsonPath("$.events[0].data.text").value("Hello"));
     }
 
     @Test

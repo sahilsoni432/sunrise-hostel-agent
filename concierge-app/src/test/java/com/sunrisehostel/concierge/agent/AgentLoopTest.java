@@ -16,6 +16,7 @@ import com.sunrisehostel.concierge.llm.ToolCall;
 import com.sunrisehostel.concierge.llm.ToolDefinition;
 import com.sunrisehostel.concierge.mcp.ToolGateway;
 import com.sunrisehostel.concierge.mcp.ToolResult;
+import com.sunrisehostel.concierge.trace.TraceRecorder;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,12 +35,15 @@ class AgentLoopTest {
         FakeToolGateway gateway = new FakeToolGateway();
         AgentLoop loop = new AgentLoop(model, gateway, properties(3, List.of()), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
+        RecordingTraceRecorder trace = new RecordingTraceRecorder();
 
-        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT, trace);
 
         assertThat(model.calls).isEqualTo(3);
         assertThat(turn.stoppedByStepLimit()).isTrue();
         assertThat(turn.reply()).contains("after 3 steps");
+        assertThat(trace.events.get(trace.events.size() - 1).type()).isEqualTo("step_limit_reached");
+        assertThat(trace.events.get(trace.events.size() - 1).data()).containsEntry("maxSteps", 3);
     }
 
     @Test
@@ -49,7 +53,7 @@ class AgentLoopTest {
         AgentLoop loop = new AgentLoop(
                 model, new FakeToolGateway(), properties(1, List.of()), OBJECT_MAPPER);
 
-        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT);
+        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(turn.reply()).contains("after 1 step ");
         assertThat(turn.reply()).doesNotContain("steps");
@@ -64,7 +68,7 @@ class AgentLoopTest {
                 model, new FakeToolGateway(), properties(3, List.of()), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(turn.reply()).isEqualTo("Your booking is in room 305.");
         assertThat(turn.stepsUsed()).isEqualTo(2);
@@ -79,7 +83,7 @@ class AgentLoopTest {
                 model, new FakeToolGateway(), properties(2, List.of()), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(turn.reply()).contains("after 2 steps");
         assertThat(turn.stepsUsed()).isEqualTo(2);
@@ -96,12 +100,19 @@ class AgentLoopTest {
         FakeToolGateway gateway = new FakeToolGateway();
         AgentLoop loop = new AgentLoop(model, gateway, properties(3, List.of()), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
+        RecordingTraceRecorder trace = new RecordingTraceRecorder();
 
-        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT, trace);
 
         assertThat(turn.reply()).isEqualTo("Your booking is in room 305.");
         assertThat(gateway.context).isEqualTo(GUEST_CONTEXT);
         assertThat(history).contains(ChatMessage.tool("call-42", "Booking details"));
+        assertThat(trace.events).extracting(RecordedEvent::type)
+                .containsExactly("model_call", "tool_call", "model_call");
+        assertThat(trace.events.get(0).data().get("toolCalls"))
+                .isEqualTo(List.of(Map.of("name", ToolNames.BOOKING_GET_MINE, "arguments", Map.of())));
+        assertThat(trace.events.get(1).data().get("meta"))
+                .isEqualTo(Map.of("guest_id", "G1", "room", 305));
     }
 
     @Test
@@ -121,8 +132,9 @@ class AgentLoopTest {
                 properties(3, List.of(ToolNames.BOOKING_REQUEST_CHECKOUT)),
                 OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
+        RecordingTraceRecorder trace = new RecordingTraceRecorder();
 
-        AgentTurn turn = loop.run(history, GUEST_CONTEXT);
+        AgentTurn turn = loop.run(history, GUEST_CONTEXT, trace);
 
         assertThat(gateway.calls).isEqualTo(1);
         assertThat(gateway.toolNames).containsExactly(ToolNames.BOOKING_GET_MINE);
@@ -133,6 +145,14 @@ class AgentLoopTest {
         assertThat(turn.pendingApproval().summary()).isEqualTo("Check out on Thu 3 Dec 2026 at 10:00");
         assertThat(history).contains(ChatMessage.tool("lookup-2", NOT_RUN_MESSAGE));
         assertThat(history).noneMatch(message -> approvalCall.id().equals(message.toolCallId()));
+        assertThat(trace.events).extracting(RecordedEvent::type)
+                .containsExactly("model_call", "tool_call", "approval_requested", "tool_skipped");
+        assertThat(trace.events.get(2).data())
+                .containsEntry("tool", ToolNames.BOOKING_REQUEST_CHECKOUT)
+                .containsEntry("summary", "Check out on Thu 3 Dec 2026 at 10:00");
+        assertThat(trace.events.get(3).data())
+                .containsEntry("tool", ToolNames.BOOKING_GET_MINE)
+                .containsEntry("reason", NOT_RUN_MESSAGE);
     }
 
     @Test
@@ -147,8 +167,9 @@ class AgentLoopTest {
                 model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKOUT)), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
-        AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true);
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
+        AgentTurn resumedTurn = loop.resume(
+                history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true, TraceRecorder.NONE);
 
         assertThat(gateway.calls).isEqualTo(1);
         assertThat(gateway.toolNames).containsExactly(ToolNames.BOOKING_REQUEST_CHECKOUT);
@@ -176,8 +197,9 @@ class AgentLoopTest {
                 model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKIN)), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
-        AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true);
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
+        AgentTurn resumedTurn = loop.resume(
+                history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true, TraceRecorder.NONE);
 
         assertThat(resumedTurn.reply()).isEqualTo(toolResult
                 + " (The assistant is busy right now, so this is the direct result from the booking system.)");
@@ -196,8 +218,8 @@ class AgentLoopTest {
                 model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKOUT)), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
-        loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true);
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
+        loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), true, TraceRecorder.NONE);
 
         assertThat(gateway.calls).isZero();
         assertThat(history).contains(ChatMessage.tool(
@@ -217,8 +239,9 @@ class AgentLoopTest {
                 model, gateway, properties(1, List.of(ToolNames.BOOKING_REQUEST_CHECKIN)), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT);
-        AgentTurn resumedTurn = loop.resume(history, GUEST_CONTEXT, pendingTurn.pendingApproval(), false);
+        AgentTurn pendingTurn = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
+        AgentTurn resumedTurn = loop.resume(
+                history, GUEST_CONTEXT, pendingTurn.pendingApproval(), false, TraceRecorder.NONE);
 
         assertThat(gateway.calls).isZero();
         assertThat(history).contains(ChatMessage.tool(
@@ -249,8 +272,9 @@ class AgentLoopTest {
                 OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        AgentTurn firstPending = loop.run(history, GUEST_CONTEXT);
-        AgentTurn secondPending = loop.resume(history, GUEST_CONTEXT, firstPending.pendingApproval(), false);
+        AgentTurn firstPending = loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
+        AgentTurn secondPending = loop.resume(
+                history, GUEST_CONTEXT, firstPending.pendingApproval(), false, TraceRecorder.NONE);
 
         assertThat(secondPending.pendingApproval()).isNotNull();
         assertThat(secondPending.pendingApproval().approvalId()).isNotEqualTo(firstPending.pendingApproval().approvalId());
@@ -268,7 +292,7 @@ class AgentLoopTest {
         AgentLoop loop = new AgentLoop(model, gateway, properties(3, List.of()), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        loop.run(history, GUEST_CONTEXT);
+        loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(gateway.calls).isZero();
         assertThat(history).contains(ChatMessage.tool(
@@ -285,7 +309,7 @@ class AgentLoopTest {
         AgentLoop loop = new AgentLoop(model, gateway, properties(3, List.of()), OBJECT_MAPPER);
         List<ChatMessage> history = new ArrayList<>();
 
-        loop.run(history, GUEST_CONTEXT);
+        loop.run(history, GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(history).contains(ChatMessage.tool("error-call", "ERROR: Booking lookup failed."));
     }
@@ -298,7 +322,7 @@ class AgentLoopTest {
         AgentLoop loop = new AgentLoop(
                 model, new FakeToolGateway(), properties(3, List.of()), OBJECT_MAPPER);
 
-        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT);
+        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(turn.reply())
                 .isEqualTo("Sorry, I couldn't reach the assistant service right now. Please try again in a moment.");
@@ -312,7 +336,7 @@ class AgentLoopTest {
         AgentLoop loop = new AgentLoop(
                 model, new FakeToolGateway(), properties(3, List.of()), OBJECT_MAPPER);
 
-        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT);
+        AgentTurn turn = loop.run(new ArrayList<>(), GUEST_CONTEXT, TraceRecorder.NONE);
 
         assertThat(turn.reply())
                 .isEqualTo("The assistant is busy right now. Please wait a few seconds and try again.");
@@ -325,7 +349,8 @@ class AgentLoopTest {
                 800,
                 new AgentProperties.Approval(approvalTools),
                 new AgentProperties.Memory(40),
-                1000);
+                1000,
+                new AgentProperties.Trace(true, "traces"));
     }
 
     private static LlmResponse response(String content, ToolCall... calls) {
@@ -347,6 +372,19 @@ class AgentLoopTest {
                         .isEqualTo(1);
             }
         }
+    }
+
+    private static final class RecordingTraceRecorder implements TraceRecorder {
+
+        private final List<RecordedEvent> events = new ArrayList<>();
+
+        @Override
+        public void record(String type, Map<String, Object> data) {
+            events.add(new RecordedEvent(type, new java.util.LinkedHashMap<>(data)));
+        }
+    }
+
+    private record RecordedEvent(String type, Map<String, Object> data) {
     }
 
     private static final class FakeChatModel implements ChatModel {

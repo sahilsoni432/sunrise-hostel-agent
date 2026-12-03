@@ -272,7 +272,8 @@ class LlmClientTest {
                 800,
                 new AgentProperties.Approval(List.of()),
                 new AgentProperties.Memory(40),
-                1000);
+                1000,
+                new AgentProperties.Trace(true, "traces"));
         return new LlmClient(llmProperties, agentProperties, objectMapper);
     }
 
