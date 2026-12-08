@@ -35,6 +35,10 @@ class PropertiesBindingTest {
                             "test-key",
                             Duration.ofSeconds(60)));
                     assertThat(context.getBean(AppProperties.class).timeZone()).isEqualTo(ZoneId.of("Asia/Kolkata"));
+                    assertThat(context.getBean(McpServerProperties.class)).isEqualTo(new McpServerProperties(
+                            "hostel-mcp-server/target/hostel-mcp-server.jar",
+                            "data/guests.json",
+                            "2026-12-03"));
                     assertThat(context.getBean(AgentProperties.class)).isEqualTo(new AgentProperties(
                             6,
                             0.1,
@@ -143,7 +147,12 @@ class PropertiesBindingTest {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({AgentProperties.class, AppProperties.class, LlmProperties.class})
+    @EnableConfigurationProperties({
+        AgentProperties.class,
+        AppProperties.class,
+        LlmProperties.class,
+        McpServerProperties.class
+    })
     static class PropertiesConfiguration {
     }
 }

@@ -29,7 +29,7 @@ class GuestDirectoryTest {
                 """);
 
         GuestDirectory directory = new GuestDirectory(
-                new McpServerProperties(null, guestFile.toString()),
+                new McpServerProperties(null, guestFile.toString(), null),
                 JsonMapper.builder().build());
 
         assertThat(directory.guests())

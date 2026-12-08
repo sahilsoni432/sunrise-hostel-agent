@@ -228,7 +228,7 @@ class ConciergeServiceTest {
         Path guestFile = Files.writeString(temporaryDirectory.resolve("guests.json"), GUESTS_JSON);
         JsonMapper jsonMapper = JsonMapper.builder().build();
         GuestDirectory directory = new GuestDirectory(
-                new McpServerProperties(null, guestFile.toString()),
+                new McpServerProperties(null, guestFile.toString(), null),
                 jsonMapper);
         AgentLoop loop = new AgentLoop(model, gateway, properties, jsonMapper);
         return new ConciergeService(directory, new SystemPromptFactory(clock), loop, properties, clock, jsonMapper);

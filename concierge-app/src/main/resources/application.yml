@@ -37,3 +37,4 @@ mcp:
   server:
     jar-path: hostel-mcp-server/target/hostel-mcp-server.jar
     data-file: data/guests.json
+    data-reference-date: "2026-12-03"

@@ -2,6 +2,8 @@ package com.sunrisehostel.concierge.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,7 +21,8 @@ class McpToolGatewayIT {
     void startsRealMcpServerListsToolsAndPassesGuestContextOutOfArguments() {
         McpServerProperties properties = new McpServerProperties(
                 "../hostel-mcp-server/target/hostel-mcp-server.jar",
-                "../data/guests.json");
+                "../data/guests.json",
+                "2026-12-03");
         try (McpToolGateway gateway = new McpToolGateway(properties)) {
             var tools = gateway.tools();
             assertThat(tools).isSameAs(gateway.tools()).hasSize(3);
@@ -44,6 +47,8 @@ class McpToolGatewayIT {
 
             assertThat(matchingRoom.error()).isFalse();
             assertThat(matchingRoom.text()).contains("305");
+            LocalDate expectedCheckout = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(4);
+            assertThat(matchingRoom.text()).contains("checkout " + expectedCheckout);
             assertThat(mismatchedRoom.error()).isTrue();
         }
     }

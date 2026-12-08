@@ -59,18 +59,11 @@ public class BookingTools {
     }
 
     private CallToolResult bookingGetMineResult(CallToolRequest request) {
-        String guestId = guestIdFrom(request);
-        if (guestId == null) {
-            return error(NO_GUEST_SESSION);
+        GuestResolution resolution = resolveGuest(request);
+        if (!resolution.success()) {
+            return error(resolution.errorMessage());
         }
-
-        Guest guest = bookingStore.findById(guestId).orElse(null);
-        if (guest == null) {
-            return error("Booking not found.");
-        }
-        if (!roomMatches(request, guest)) {
-            return error(SESSION_MISMATCH_MESSAGE);
-        }
+        Guest guest = resolution.guest();
 
         StringBuilder bookingDetails = new StringBuilder("Booking for ")
                 .append(guest.name())
@@ -100,17 +93,11 @@ public class BookingTools {
     }
 
     private CallToolResult performUpdate(CallToolRequest request, boolean checkIn) {
-        String guestId = guestIdFrom(request);
-        if (guestId == null) {
-            return error(NO_GUEST_SESSION);
+        GuestResolution resolution = resolveGuest(request);
+        if (!resolution.success()) {
+            return error(resolution.errorMessage());
         }
-        Guest guest = bookingStore.findById(guestId).orElse(null);
-        if (guest == null) {
-            return error("Booking not found.");
-        }
-        if (!roomMatches(request, guest)) {
-            return error(SESSION_MISMATCH_MESSAGE);
-        }
+        String guestId = resolution.guestId();
 
         Object requestedTimeValue = request.arguments() == null ? null : request.arguments().get("requested_time");
         if (!(requestedTimeValue instanceof String requestedTimeText)) {
@@ -128,6 +115,21 @@ public class BookingTools {
                 ? bookingStore.requestCheckIn(guestId, requestedTime, requestedTimeText)
                 : bookingStore.requestCheckOut(guestId, requestedTime, requestedTimeText);
         return result.success() ? success(result.message()) : error(result.message());
+    }
+
+    private GuestResolution resolveGuest(CallToolRequest request) {
+        String guestId = guestIdFrom(request);
+        if (guestId == null) {
+            return new GuestResolution(null, null, NO_GUEST_SESSION);
+        }
+        Guest guest = bookingStore.findById(guestId).orElse(null);
+        if (guest == null) {
+            return new GuestResolution(null, null, "Booking not found.");
+        }
+        if (!roomMatches(request, guest)) {
+            return new GuestResolution(null, null, SESSION_MISMATCH_MESSAGE);
+        }
+        return new GuestResolution(guestId, guest, null);
     }
 
     private CallToolResult execute(
@@ -184,5 +186,12 @@ public class BookingTools {
 
     private static CallToolResult error(String message) {
         return CallToolResult.builder().textContent(List.of(message)).isError(true).build();
+    }
+
+    private record GuestResolution(String guestId, Guest guest, String errorMessage) {
+
+        private boolean success() {
+            return errorMessage == null;
+        }
     }
 }

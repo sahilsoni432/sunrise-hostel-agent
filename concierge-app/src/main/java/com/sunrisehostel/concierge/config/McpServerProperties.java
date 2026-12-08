@@ -3,7 +3,7 @@ package com.sunrisehostel.concierge.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("mcp.server")
-public record McpServerProperties(String jarPath, String dataFile) {
+public record McpServerProperties(String jarPath, String dataFile, String dataReferenceDate) {
 
     public McpServerProperties {
         if (jarPath == null || jarPath.isBlank()) {
@@ -13,4 +13,5 @@ public record McpServerProperties(String jarPath, String dataFile) {
             dataFile = "data/guests.json";
         }
     }
+
 }

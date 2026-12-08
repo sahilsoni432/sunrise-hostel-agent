@@ -47,10 +47,13 @@ public class McpToolGateway implements ToolGateway, AutoCloseable {
                 "bin",
                 System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java")
                 .toString();
-        ServerParameters serverParameters = ServerParameters.builder(javaExecutable)
+        ServerParameters.Builder serverParametersBuilder = ServerParameters.builder(javaExecutable)
                 .args("-jar", jarPath.toString())
-                .addEnvVar("HOSTEL_DATA_FILE", dataPath.toString())
-                .build();
+                .addEnvVar("HOSTEL_DATA_FILE", dataPath.toString());
+        if (properties.dataReferenceDate() != null && !properties.dataReferenceDate().isBlank()) {
+            serverParametersBuilder.addEnvVar("HOSTEL_DATA_REFERENCE_DATE", properties.dataReferenceDate());
+        }
+        ServerParameters serverParameters = serverParametersBuilder.build();
         StdioClientTransport transport = new StdioClientTransport(serverParameters, McpJsonDefaults.getMapper());
         transport.setStdErrorHandler(line -> LOGGER.info("MCP server: {}", line));
         McpSyncClient startedClient = McpClient.sync(transport).build();

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,14 +26,22 @@ public class BookingStore {
     private final Clock clock;
 
     public BookingStore(Path dataFile, Clock clock) throws IOException {
+        this(dataFile, clock, null);
+    }
+
+    public BookingStore(Path dataFile, Clock clock, LocalDate referenceDate) throws IOException {
         this.clock = clock;
         ObjectMapper mapper = new ObjectMapper();
         List<Guest> guestRecords = mapper.readValue(dataFile.toFile(), new TypeReference<>() {
         });
         this.guests = new HashMap<>();
+        long daysToShift = referenceDate == null
+                ? 0
+                : ChronoUnit.DAYS.between(referenceDate, LocalDate.now(clock));
         for (Guest guest : guestRecords) {
             validateGuest(guest);
-            if (guests.putIfAbsent(guest.guestId(), guest) != null) {
+            Guest storedGuest = referenceDate == null ? guest : shiftDates(guest, daysToShift);
+            if (guests.putIfAbsent(storedGuest.guestId(), storedGuest) != null) {
                 throw new IllegalArgumentException("Duplicate guest id in data file: " + guest.guestId());
             }
         }
@@ -105,6 +114,22 @@ public class BookingStore {
             return "The requested time must fall between your check-in and checkout dates, inclusive.";
         }
         return null;
+    }
+
+    private static Guest shiftDates(Guest guest, long days) {
+        return new Guest(
+                guest.guestId(),
+                guest.name(),
+                guest.room(),
+                LocalDate.parse(guest.checkIn()).plusDays(days).toString(),
+                LocalDate.parse(guest.checkOut()).plusDays(days).toString(),
+                guest.status(),
+                shiftDateTime(guest.checkedInAt(), days),
+                shiftDateTime(guest.checkedOutAt(), days));
+    }
+
+    private static String shiftDateTime(String value, long days) {
+        return value == null ? null : LocalDateTime.parse(value).plusDays(days).toString();
     }
 
     private static void validateGuest(Guest guest) {
