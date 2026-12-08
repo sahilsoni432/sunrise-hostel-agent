@@ -1,0 +1,5 @@
+{"time":"2026-12-08T12:31:52.233560+05:30","turn":1,"type":"user_message","data":{"text":"When is my checkout, and which room am I in?"}}
+{"time":"2026-12-08T12:31:53.489578900+05:30","turn":1,"type":"model_call","data":{"step":1,"toolCalls":[{"name":"booking_get_mine","arguments":{}}],"reply":null,"durationMs":1250}}
+{"time":"2026-12-08T12:31:53.591461300+05:30","turn":1,"type":"tool_call","data":{"step":1,"tool":"booking_get_mine","arguments":{},"meta":{"guest_id":"G1","room":305},"result":"Booking for Aarav Sharma (room 305): check-in 2026-12-06, checkout 2026-12-12, status checked-in.","error":false,"durationMs":99}}
+{"time":"2026-12-08T12:31:53.592449300+05:30","turn":1,"type":"step_limit_reached","data":{"maxSteps":1}}
+{"time":"2026-12-08T12:31:53.593430600+05:30","turn":1,"type":"final_reply","data":{"stepsUsed":1,"stoppedByStepLimit":true,"text":"I stopped after 1 step without finishing this request. Please try again or rephrase it.","awaitingApproval":false}}

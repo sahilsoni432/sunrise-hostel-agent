@@ -1,0 +1,5 @@
+{"time":"2026-12-08T12:27:38.022112200+05:30","turn":1,"type":"user_message","data":{"text":"Check me out tomorrow at 10 am."}}
+{"time":"2026-12-08T12:27:38.752370500+05:30","turn":1,"type":"model_call","data":{"step":1,"toolCalls":[{"name":"booking_get_mine","arguments":{}}],"reply":null,"durationMs":728}}
+{"time":"2026-12-08T12:27:38.761461600+05:30","turn":1,"type":"tool_call","data":{"step":1,"tool":"booking_get_mine","arguments":{},"meta":{"guest_id":"G3","room":112},"result":"Booking for Rohan Verma (room 112): check-in 2026-12-13, checkout 2026-12-15, status booked.","error":false,"durationMs":7}}
+{"time":"2026-12-08T12:27:39.513713+05:30","turn":1,"type":"model_call","data":{"step":2,"toolCalls":[],"reply":"You’re currently booked but not checked‑in, so you can’t check out yet.  \nWould you like to check in first?","durationMs":739}}
+{"time":"2026-12-08T12:27:39.515626400+05:30","turn":1,"type":"final_reply","data":{"stepsUsed":2,"stoppedByStepLimit":false,"text":"You’re currently booked but not checked-in, so you can’t check out yet.  \nWould you like to check in first?","awaitingApproval":false}}
