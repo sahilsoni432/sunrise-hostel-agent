@@ -73,12 +73,12 @@ All four saved runs passed all seven checks. A live run caught the vague action 
 
 ## Code and tests
 
-`code/*.js` contains the exact JavaScript used in the four Code nodes. Run `npm test` from `n8n/`; the package script uses Node's built-in test runner (`node --test`). `scripts/sanitize-workflow.js` removes node credential references, replaces the sheet ID with a placeholder, removes instance metadata, and verifies the exported JSON. The workflow export contains no credentials, as required for the trainer.
+`code/*.js` contains the exact JavaScript used in the four Code nodes. Run `npm test` from `n8n/`; the package script uses Node's built-in test runner (`node --test`). `scripts/sanitize-workflow.js` removes node credential references, replaces the sheet ID with a placeholder, removes instance metadata, and verifies the exported JSON. The workflow export contains no credentials, as allowed by the trainer.
 
 ## Success criteria
 
-- [x] Sensitive incident fields are redacted before model input — `Redact sensitive text`, `Enrich: severity and urgency`, and the saved redacted samples.
-- [x] The agent selects from the Team Directory and returns a structured recommendation — `Incident Routing Agent`, its Sheet tool, and the Structured Output Parser.
-- [x] Severity, urgency, directory contacts, action, customer tone, and redaction rules are checked in code — `validate.js` and the seven checks in each saved run.
-- [x] The front desk receives a plain-text recommendation — `format.js` and each output's `final_answer`.
-- [x] The export is credential-free and reproducibly checked — `scripts/sanitize-workflow.js`, `scripts/sanitize-workflow.test.js`, and `npm test`.
+- [x] Runs end-to-end without errors: all 11 nodes executed in each of the four saved runs (outputs/run-1 to run-4).
+- [x] Clear recommendation, not a list of options: one primary team, at most one additional team, one first action and one customer message, enforced by the system message and the structured output; see final_answer in each output.
+- [x] Team and contact details come from the sheet, not the model's imagination: the agent reads them with the Team Directory tool, and Validate decision re-reads the sheet and corrects any contact or channel that differs (contact_from_sheet check).
+- [x] Emails, phone numbers and long token-like strings never reach the agent: Redact sensitive text runs before the agent and the agent prompt uses only the redacted fields; runs 1, 3 and 4 show [REDACTED_EMAIL], [REDACTED_PHONE], [REDACTED_NUMBER] and [REDACTED_TOKEN].
+- [x] A non-technical reader understands the output in under 30 seconds: Format final answer produces about ten plain-text lines (severity, team, contact, channel, first action, customer message, checks), with no jargon in the action or the customer message.
