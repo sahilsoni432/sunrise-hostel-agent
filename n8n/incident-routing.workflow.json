@@ -1,0 +1,326 @@
+{
+  "name": "ShopNow Incident Routing",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "50607c72-f470-4577-9d30-6fbad0c008df",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const TOKEN_PATTERN = /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{16,}(?![A-Za-z0-9_-])/g;\nconst KEY_PREFIXES = ['sk_', 'pk_', 'rk_', 'gsk_', 'ghp_', 'gho_', 'github_pat_', 'xoxb-', 'xoxp-', 'AIza', 'AKIA', 'ASIA'];\n\nfunction isToken(text) {\n  const hasLowercase = /[a-z]/.test(text);\n  const hasUppercase = /[A-Z]/.test(text);\n  const hasDigit = /\\d/.test(text);\n  if (!hasDigit || !(hasLowercase || hasUppercase)) return false;\n\n  const mixedCase = hasLowercase && hasUppercase;\n  const knownPrefix = KEY_PREFIXES.some((prefix) => text.startsWith(prefix));\n  const hexLike = /^[0-9a-fA-F-]+$/.test(text);\n  return mixedCase || knownPrefix || hexLike || text.length >= 32;\n}\n\nfunction protectedRanges(text) {\n  const ranges = [];\n  for (const match of text.matchAll(TOKEN_PATTERN)) {\n    if (isToken(match[0])) {\n      ranges.push([match.index, match.index + match[0].length]);\n    }\n  }\n  // Keep date/time values intact while digit-based rules run.\n  const datePattern = /\\b\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?\\b/g;\n  for (const match of text.matchAll(datePattern)) {\n    ranges.push([match.index, match.index + match[0].length]);\n  }\n  return ranges;\n}\n\nfunction replaceAndCount(text, pattern, replacement, type, counts, protectSensitiveRanges, qualifies) {\n  const ranges = protectSensitiveRanges ? protectedRanges(text) : [];\n  return text.replace(pattern, (match, ...args) => {\n    const offset = args[args.length - 2];\n    if (qualifies && !qualifies(match)) return match;\n    if (ranges.some(([start, end]) => offset >= start && offset < end)) {\n      return match;\n    }\n    counts[type] = (counts[type] || 0) + 1;\n    return replacement;\n  });\n}\n\nfunction redactTextWithCounts(text) {\n  const counts = {};\n  let redacted = String(text == null ? '' : text);\n\n  // Replace email addresses before matching digit-based patterns.\n  redacted = replaceAndCount(redacted, /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, '[REDACTED_EMAIL]', 'email', counts);\n  // Mask card-like digit sequences before phone numbers.\n  redacted = replaceAndCount(redacted, /(?<!\\d)\\d(?:[ -]?\\d){12,18}(?!\\d)/g, '[REDACTED_NUMBER]', 'number', counts, true);\n  // Mask phone numbers with common separators and optional country prefix.\n  redacted = replaceAndCount(redacted, /(?<![A-Za-z0-9])\\+?(?:\\(?\\d\\)?[ .-]?){9,11}\\d(?![A-Za-z0-9])/g, '[REDACTED_PHONE]', 'phone', counts, true);\n  // Mask any remaining long digit runs, but keep token-like strings intact for the token rule.\n  redacted = replaceAndCount(redacted, /(?<!\\d)\\d{9,}(?!\\d)/g, '[REDACTED_NUMBER]', 'number', counts, true);\n  // Mask long mixed alphanumeric identifiers such as API keys and UUIDs.\n  redacted = replaceAndCount(redacted, TOKEN_PATTERN, '[REDACTED_TOKEN]', 'token', counts, false, isToken);\n\n  return { text: redacted, counts };\n}\n\nfunction redactText(text) {\n  return redactTextWithCounts(text).text;\n}\n\nfunction redactIncident(json) {\n  const input = json && typeof json === 'object' ? json : {};\n  const counts = {};\n  const result = {};\n  for (const field of ['error_summary', 'specific_error', 'users_affected', 'minutes_since_start']) {\n    const redacted = redactTextWithCounts(input[field]);\n    result[field] = redacted.text;\n    for (const [type, count] of Object.entries(redacted.counts)) {\n      counts[type] = (counts[type] || 0) + count;\n    }\n  }\n  result.redaction_count = Object.values(counts).reduce((total, count) => total + count, 0);\n  result.redacted_types = Object.keys(counts).sort();\n  return result;\n}\n\nif (typeof $input !== 'undefined') {\n  return $input.all().map((item) => ({ json: redactIncident(item.json) }));\n}\nmodule.exports = { redactText, redactIncident };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "e1ba9adc-b7e1-467c-9112-c8f0fffff56f",
+      "name": "Redact sensitive text"
+    },
+    {
+      "parameters": {
+        "jsCode": "function estimateUsers(text) {\n  const source = String(text == null ? '' : text);\n  // Prefer the first numeric value, including comma groups and k shorthand.\n  const numberMatch = source.match(/\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\b/i);\n  if (numberMatch) {\n    const value = Number(numberMatch[1].replace(/,/g, ''));\n    return value * (numberMatch[2] ? 1000 : 1);\n  }\n\n  // Use the specified representative counts when no number is present.\n  const rules = [\n    [/\\b(?:a\\s+)?few\\s+hundreds?\\b/i, 300],\n    [/\\bseveral\\s+hundreds?\\b/i, 300],\n    [/\\b(?:a\\s+)?few\\s+thousands?\\b/i, 3000],\n    [/\\b(one|a customer|single)\\b/i, 1],\n    [/\\b(a few|few|couple)\\b/i, 5],\n    [/\\b(some|several|dozens)\\b/i, 30],\n    [/\\b(many|lots|hundreds)\\b/i, 200],\n    [/\\b(thousands|most|all|everyone|every customer)\\b/i, 1000],\n  ];\n  for (const [pattern, estimate] of rules) {\n    if (pattern.test(source)) return estimate;\n  }\n  return null;\n}\n\nfunction parseMinutes(text) {\n  const source = String(text == null ? '' : text);\n  if (/\\bhalf\\s+an?\\s+hour\\b/i.test(source)) return 30;\n  if (/\\ban\\s+hour\\b/i.test(source)) return 60;\n\n  const compactDurationMatch = source.match(/\\b(\\d[\\d,]*(?:\\.\\d+)?)h(\\d[\\d,]*(?:\\.\\d+)?)\\b/i);\n  if (compactDurationMatch) {\n    return Number(compactDurationMatch[1].replace(/,/g, '')) * 60\n      + Number(compactDurationMatch[2].replace(/,/g, ''));\n  }\n\n  const durationMatch = source.match(/\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s*(hours?|hrs?|h)(?:\\s*(?:and\\s*)?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(minutes?|mins?|m))?/i);\n  if (durationMatch) {\n    const hours = Number(durationMatch[1].replace(/,/g, ''));\n    const minutes = durationMatch[3] ? Number(durationMatch[3].replace(/,/g, '')) : 0;\n    return hours * 60 + minutes;\n  }\n\n  const minuteMatch = source.match(/\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s*(minutes?|mins?|m)\\b/i);\n  if (minuteMatch) return Number(minuteMatch[1].replace(/,/g, ''));\n  // A clock value is not a duration, even when preceded by \"since\".\n  if (/\\b(?:[01]?\\d|2[0-3]):[0-5]\\d\\b/.test(source)) return null;\n\n  const numberMatch = source.match(/\\b(\\d[\\d,]*(?:\\.\\d+)?)/);\n  if (!numberMatch) return null;\n  return Number(numberMatch[1].replace(/,/g, ''));\n}\n\nfunction severityHint(json) {\n  const input = json && typeof json === 'object' ? json : {};\n  const usersText = String(input.users_affected == null ? '' : input.users_affected);\n  const users = estimateUsers(usersText);\n  // Map estimated impact to a base severity before considering critical signals.\n  let level = users == null ? 'medium' : users < 50 ? 'low' : users < 500 ? 'medium' : 'high';\n  const baseLevel = level;\n  const reason = users == null ? 'user impact unknown' : `~${users} users (from \"${usersText}\")`;\n  const incidentText = `${input.error_summary || ''} ${input.specific_error || ''}`;\n  const signal = incidentText.match(/\\b(payment|checkout|charged|refund|card|outage)\\b|\\bsite\\s+down\\b|\\bnot\\s+loading\\b|\\b(?:http|error|status)\\s+(?:500|503)\\b|\\b(?:500|503)\\s+error\\b|\\bservice\\s+unavailable\\b|\\binternal\\s+server\\s+error\\b/i);\n\n  // Critical payment or availability signals raise one level, capped at high.\n  if (signal && level !== 'high') {\n    level = level === 'low' ? 'medium' : 'high';\n    return { level, reason: `${reason} -> ${baseLevel}; mentions ${signal[0].toLowerCase()} -> raised to ${level}` };\n  }\n  if (signal) {\n    return { level, reason: `${reason} -> ${baseLevel}; mentions ${signal[0].toLowerCase()} -> remains high (maximum)` };\n  }\n  return { level, reason: `${reason} -> ${level}` };\n}\n\nfunction urgency(json) {\n  const input = json && typeof json === 'object' ? json : {};\n  const minutesText = String(input.minutes_since_start == null ? '' : input.minutes_since_start);\n  const minutes = parseMinutes(minutesText);\n  // Classify elapsed time into new, ongoing, or prolonged response urgency.\n  const level = minutes == null ? 'ongoing' : minutes < 15 ? 'new' : minutes < 60 ? 'ongoing' : 'prolonged';\n  const reason = minutes == null ? 'unknown start time -> ongoing' : `started ${minutes} minutes ago -> ${level}`;\n  return { level, reason };\n}\n\nfunction enrichIncident(json) {\n  const input = json && typeof json === 'object' ? json : {};\n  const severity = severityHint(input);\n  const incidentUrgency = urgency(input);\n  return {\n    ...input,\n    users_affected_estimate: estimateUsers(input.users_affected),\n    minutes_since_start_number: parseMinutes(input.minutes_since_start),\n    severity_hint: severity.level,\n    severity_reason: severity.reason,\n    urgency: incidentUrgency.level,\n    urgency_reason: incidentUrgency.reason,\n  };\n}\n\nif (typeof $input !== 'undefined') {\n  return $input.all().map((item) => ({ json: enrichIncident(item.json) }));\n}\nmodule.exports = { estimateUsers, parseMinutes, severityHint, urgency, enrichIncident };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "b8d0da89-9e5a-45ff-bded-08cc92e5f79d",
+      "name": "Enrich: severity and urgency"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd3ef07c-18c7-4ebb-b02e-6f88fad1d596",
+              "name": "error_summary",
+              "value": "Customers say checkout fails at the payment step. One customer, jane.doe@example.com, called from +91 98765 43210 and said her card 4111 1111 1111 1111 was charged twice.",
+              "type": "string"
+            },
+            {
+              "id": "5f18c81f-fe65-4874-926f-aafc25a5bc3b",
+              "name": "specific_error",
+              "value": "ERR_PAYMENT_DECLINED_402",
+              "type": "string"
+            },
+            {
+              "id": "f2f89d92-d6ed-4b2a-9d65-4abf8f49bf9d",
+              "name": "users_affected",
+              "value": "about 200 customers",
+              "type": "string"
+            },
+            {
+              "id": "ee9546e8-9d3d-444e-a5d1-aec278b4348a",
+              "name": "minutes_since_start",
+              "value": "40",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "298963c4-44f1-425f-a366-5bd1e4e4fc54",
+      "name": "Incident input"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Incident report from the front desk (sensitive text was already redacted; never ask for it):\n- What was reported: {{ $json.error_summary }}\n- Exact error customers see: {{ $json.specific_error || 'not given' }}\n- Users affected: {{ $json.users_affected }} (estimate: {{ $json.users_affected_estimate ?? 'unknown' }})\n- Minutes since first report: {{ $json.minutes_since_start }}\n- Severity hint: {{ $json.severity_hint }} ({{ $json.severity_reason }})\n- Urgency: {{ $json.urgency }} ({{ $json.urgency_reason }})",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the ShopNow Incident Routing Agent. You help a non-technical front-desk support agent decide which engineering team should handle a production incident and what the front desk should do first.\n\nHow to work:\n1. Always call the Team Directory tool first. It returns every ShopNow team with what it owns, the symptoms customers typically report, its on-call contact and its escalation channel.\n2. Compare the incident with each team's \"owns\" and \"typical_symptoms_reported\" and pick exactly ONE primary team. Add one additional team only if the incident clearly also matches another team's symptoms; otherwise use \"none\".\n3. Copy team names, on-call contacts and escalation channels EXACTLY as they appear in the tool result. Never invent or change a contact or channel.\n4. Use the severity hint and urgency you are given. Keep the severity unless the facts clearly contradict it.\n5. first_action: one concrete instruction for the front desk that fits the severity. It must name the exact on-call contact and the exact escalation channel from the tool result (never write \"the on-call\" or \"the escalation channel\" without naming them):\n   - high: contact the on-call now and post in the escalation channel.\n   - medium: post in the escalation channel and contact the on-call if not acknowledged within 15 minutes.\n   - low: log a ticket for the team and post a short note in the escalation channel.\n6. customer_message: one or two calm, plain-language sentences the front desk can tell customers. Match the urgency: new = we are aware and looking into it; ongoing = the team is working on it, next update in 30 minutes; prolonged = apologise for the delay and give the next update time.\n7. Give one clear recommendation, not a list of options. No technical jargon in first_action or customer_message.\nSensitive data appears as [REDACTED_...] placeholders. Never ask for or guess the original values."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        960,
+        0
+      ],
+      "id": "08204b00-bfbf-4203-8b7c-f672338679af",
+      "name": "Incident Routing Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        904,
+        232
+      ],
+      "id": "b3a32d7d-6828-4050-be08-47be45749e66",
+      "name": "Groq Chat Model"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Team Directory: returns every ShopNow engineering team as rows with the columns team, owns, typical_symptoms_reported, on_call_contact and escalation_channel. Call it once, before deciding, to find the team whose owned areas and typical symptoms best match the incident, and to get that team's exact on-call contact and escalation channel.",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team Directory"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1032,
+        232
+      ],
+      "id": "48036d6f-7b94-4b08-8df5-fe261bb32dc0",
+      "name": "Team Directory"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"severity\": \"high\",\n  \"team\": \"Payments backend\",\n  \"on_call_contact\": \"payments-oncall@shopnow.example\",\n  \"escalation_channel\": \"#payments-oncall\",\n  \"additional_team\": \"none\",\n  \"additional_team_contact\": \"none\",\n  \"additional_team_channel\": \"none\",\n  \"why_this_team\": \"Checkout fails at the payment step and a customer was charged twice, which matches the Payments backend symptoms.\",\n  \"first_action\": \"Contact payments-oncall@shopnow.example now and post the incident in #payments-oncall.\",\n  \"customer_message\": \"We are aware that some card payments are failing at checkout and our payments team is working on it now. We will share an update within 30 minutes.\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1160,
+        232
+      ],
+      "id": "83eac2fb-7875-4d84-9cf7-b32432d4c3f8",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team Directory"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1360,
+        0
+      ],
+      "id": "ec8eafa9-d870-4393-b1e3-8af4764a25f1",
+      "name": "Read Team Directory (check)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const INCIDENT_FIELDS = [\n  'error_summary',\n  'specific_error',\n  'users_affected',\n  'minutes_since_start',\n  'users_affected_estimate',\n  'severity_hint',\n  'severity_reason',\n  'urgency',\n  'urgency_reason',\n  'redaction_count',\n  'redacted_types',\n];\nconst LOOKALIKE_DASHES = /[\\u2010\\u2011\\u2012\\u2013\\u2014\\u2015\\u2212]/g;\nconst LOOKALIKE_SPACES = /[\\u00A0\\u2007\\u2009\\u202F]/g;\n\nfunction normalizeDecisionText(text) {\n  return text.replace(LOOKALIKE_DASHES, '-').replace(LOOKALIKE_SPACES, ' ').trim();\n}\n\nfunction normalizeDecisionFields(decision) {\n  return Object.fromEntries(Object.entries(decision).map(([field, value]) => [\n    field,\n    typeof value === 'string' ? normalizeDecisionText(value) : value,\n  ]));\n}\n\nfunction normalizeTeamName(name) {\n  return String(name == null ? '' : name).trim().toLowerCase();\n}\n\nfunction findTeam(teams, name) {\n  const normalizedName = normalizeTeamName(name);\n  return (Array.isArray(teams) ? teams : []).find((team) =>\n    normalizeTeamName(team && team.team) === normalizedName\n  );\n}\n\nfunction displayValue(value) {\n  return String(value == null ? '' : value);\n}\n\nfunction makeCheck(name, passed, detail) {\n  return { name, passed, detail };\n}\n\nfunction correctionForField(decision, field, expected) {\n  if (decision[field] === expected) return null;\n  const original = displayValue(decision[field]);\n  decision[field] = expected;\n  return `${field} changed from \"${original}\" to \"${displayValue(expected)}\" (taken from the Team Directory)`;\n}\n\nfunction actionTemplate(severity, decision) {\n  if (severity === 'high') {\n    return `Contact ${displayValue(decision.on_call_contact)} now and post the incident in ${displayValue(decision.escalation_channel)}.`;\n  }\n  if (severity === 'medium') {\n    return `Post the incident in ${displayValue(decision.escalation_channel)} and contact ${displayValue(decision.on_call_contact)} if no one acknowledges it within 15 minutes.`;\n  }\n  return `Log a ticket for the ${displayValue(decision.team)} team and post a short note in ${displayValue(decision.escalation_channel)}.`;\n}\n\nfunction customerMessageTemplate(urgency) {\n  if (urgency === 'new') {\n    return 'We are aware of the issue and our team is looking into it now. We will share an update soon.';\n  }\n  if (urgency === 'prolonged') {\n    return 'We are sorry this is taking longer than expected. Our team is still working on it and we will share the next update within 30 minutes.';\n  }\n  return 'Our team is working on the issue right now. We will share the next update within 30 minutes.';\n}\n\nfunction validateDecision({ decision, incident, teams }) {\n  const sourceDecision = decision && typeof decision === 'object' ? decision : {};\n  const sourceIncident = incident && typeof incident === 'object' ? incident : {};\n  const correctedDecision = normalizeDecisionFields(sourceDecision);\n  const corrections = [];\n  const checks = [];\n  const primaryTeam = findTeam(teams, correctedDecision.team);\n\n  if (primaryTeam) correctedDecision.team = primaryTeam.team;\n  checks.push(makeCheck(\n    'team_in_directory',\n    Boolean(primaryTeam),\n    primaryTeam\n      ? `team \"${displayValue(correctedDecision.team).trim()}\" is in the Team Directory`\n      : `team \"${displayValue(correctedDecision.team)}\" is not in the Team Directory`\n  ));\n\n  if (primaryTeam) {\n    const contactCorrections = [\n      correctionForField(correctedDecision, 'on_call_contact', primaryTeam.on_call_contact),\n      correctionForField(correctedDecision, 'escalation_channel', primaryTeam.escalation_channel),\n    ].filter(Boolean);\n    if (contactCorrections.length) corrections.push(...contactCorrections);\n    checks.push(makeCheck(\n      'contact_from_sheet',\n      contactCorrections.length === 0,\n      contactCorrections.length\n        ? contactCorrections.join('; ')\n        : 'on_call_contact and escalation_channel match the Team Directory'\n    ));\n  } else {\n    checks.push(makeCheck(\n      'contact_from_sheet',\n      false,\n      'cannot verify contact details because the suggested team is not in the Team Directory'\n    ));\n  }\n\n  const additionalName = normalizeTeamName(correctedDecision.additional_team);\n  if (additionalName === 'none') {\n    correctedDecision.additional_team_contact = 'none';\n    correctedDecision.additional_team_channel = 'none';\n    checks.push(makeCheck('additional_team_valid', true, 'no additional team was requested'));\n  } else {\n    const additionalTeam = findTeam(teams, correctedDecision.additional_team);\n    if (!additionalTeam) {\n      const originalTeam = displayValue(correctedDecision.additional_team);\n      correctedDecision.additional_team = 'none';\n      correctedDecision.additional_team_contact = 'none';\n      correctedDecision.additional_team_channel = 'none';\n      const correction = `additional team \"${originalTeam}\" is not in the Team Directory; set additional_team, additional_team_contact, and additional_team_channel to \"none\"`;\n      corrections.push(correction);\n      checks.push(makeCheck('additional_team_valid', false, correction));\n    } else {\n      correctedDecision.additional_team = additionalTeam.team;\n      const additionalCorrections = [\n        correctionForField(correctedDecision, 'additional_team_contact', additionalTeam.on_call_contact),\n        correctionForField(correctedDecision, 'additional_team_channel', additionalTeam.escalation_channel),\n      ].filter(Boolean);\n      if (additionalCorrections.length) corrections.push(...additionalCorrections);\n      checks.push(makeCheck(\n        'additional_team_valid',\n        additionalCorrections.length === 0,\n        additionalCorrections.length\n          ? additionalCorrections.join('; ')\n          : `additional team \"${displayValue(correctedDecision.additional_team).trim()}\" is in the Team Directory`\n      ));\n    }\n  }\n\n  const validSeverities = ['low', 'medium', 'high'];\n  if (!validSeverities.includes(correctedDecision.severity)) {\n    const originalSeverity = displayValue(correctedDecision.severity);\n    correctedDecision.severity = sourceIncident.severity_hint;\n    const correction = `severity changed from \"${originalSeverity}\" to \"${displayValue(sourceIncident.severity_hint)}\" (using incident severity_hint)`;\n    corrections.push(correction);\n    checks.push(makeCheck('severity_consistent', false, correction));\n  } else if (correctedDecision.severity !== sourceIncident.severity_hint) {\n    checks.push(makeCheck(\n      'severity_consistent',\n      false,\n      `agent changed severity from ${displayValue(sourceIncident.severity_hint)} to ${displayValue(correctedDecision.severity)}`\n    ));\n  } else {\n    checks.push(makeCheck('severity_consistent', true, 'severity matches the incident severity_hint'));\n  }\n\n  const action = displayValue(correctedDecision.first_action);\n  const channel = displayValue(correctedDecision.escalation_channel);\n  const contact = displayValue(correctedDecision.on_call_contact);\n  let actionFits = false;\n  if (correctedDecision.severity === 'high') {\n    const mentionsOnCall = (contact && action.toLowerCase().includes(contact.toLowerCase()))\n      || /\\bon-?call\\b/i.test(action);\n    actionFits = Boolean(mentionsOnCall)\n      && /\\b(now|immediately)\\b/i.test(action)\n      && Boolean(channel && action.toLowerCase().includes(channel.toLowerCase()));\n  } else if (correctedDecision.severity === 'medium') {\n    actionFits = Boolean(channel && action.toLowerCase().includes(channel.toLowerCase()));\n  } else {\n    actionFits = /\\bticket\\b/i.test(action);\n  }\n  if (!actionFits) {\n    correctedDecision.first_action = actionTemplate(correctedDecision.severity, correctedDecision);\n    corrections.push(`first_action changed to the ${displayValue(correctedDecision.severity)}-severity template`);\n  }\n  checks.push(makeCheck(\n    'first_action_fits_severity',\n    actionFits,\n    actionFits\n      ? `first_action fits ${displayValue(correctedDecision.severity)} severity`\n      : `first_action does not fit ${displayValue(correctedDecision.severity)} severity`\n  ));\n\n  const customerMessage = displayValue(correctedDecision.customer_message);\n  const urgency = sourceIncident.urgency;\n  const lowerMessage = customerMessage.toLowerCase();\n  let toneMatches = false;\n  if (urgency === 'new') {\n    toneMatches = lowerMessage.includes('aware') || lowerMessage.includes('looking into');\n  } else if (urgency === 'prolonged') {\n    toneMatches = (lowerMessage.includes('sorry') || lowerMessage.includes('apolog'))\n      && lowerMessage.includes('update');\n  } else {\n    toneMatches = lowerMessage.includes('update');\n  }\n  if (!toneMatches) {\n    correctedDecision.customer_message = customerMessageTemplate(urgency);\n    corrections.push(`customer_message changed to the ${displayValue(urgency || 'ongoing')}-urgency template`);\n  }\n  checks.push(makeCheck(\n    'tone_matches_urgency',\n    toneMatches,\n    toneMatches\n      ? `customer_message matches ${displayValue(urgency || 'ongoing')} urgency`\n      : `customer_message does not match ${displayValue(urgency || 'ongoing')} urgency`\n  ));\n\n  const containsRedactedText = (value) => /\\[REDACTED/i.test(displayValue(value));\n  const redactedTextFound = containsRedactedText(correctedDecision.first_action)\n    || containsRedactedText(correctedDecision.customer_message);\n  if (redactedTextFound) {\n    if (containsRedactedText(correctedDecision.first_action)) {\n      correctedDecision.first_action = actionTemplate(correctedDecision.severity, correctedDecision);\n      corrections.push('first_action replaced with its template because it contained redacted text');\n    }\n    if (containsRedactedText(correctedDecision.customer_message)) {\n      correctedDecision.customer_message = customerMessageTemplate(urgency);\n      corrections.push('customer_message replaced with its template because it contained redacted text');\n    }\n  }\n  checks.push(makeCheck(\n    'no_redacted_text',\n    !redactedTextFound,\n    redactedTextFound\n      ? 'first_action or customer_message contained redacted text'\n      : 'first_action and customer_message contain no redacted text'\n  ));\n\n  const teamNeedsReview = !primaryTeam;\n  const validationStatus = teamNeedsReview\n    ? 'needs_review'\n    : corrections.length\n      ? 'corrected'\n      : checks.some((check) => !check.passed)\n        ? 'passed_with_warning'\n        : 'passed';\n  const validatedIncident = Object.fromEntries(\n    INCIDENT_FIELDS.map((field) => [field, sourceIncident[field]])\n  );\n\n  return {\n    incident: validatedIncident,\n    decision: correctedDecision,\n    checks,\n    corrections,\n    validation_status: validationStatus,\n  };\n}\n\nif (typeof $input !== 'undefined') {\n  const teams = $input.all().map((item) => item.json);\n  const decision = $('Incident Routing Agent').first().json.output;\n  const incident = $('Enrich: severity and urgency').first().json;\n  return [{ json: validateDecision({ decision, incident, teams }) }];\n}\nmodule.exports = { validateDecision, normalizeTeamName, findTeam };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        0
+      ],
+      "id": "12293d6a-fa85-4f3d-bde1-957207519587",
+      "name": "Validate decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "function displayValue(value) {\n  return String(value == null ? '' : value);\n}\n\nfunction formatAnswer(validated) {\n  const incident = validated && validated.incident ? validated.incident : {};\n  const decision = validated && validated.decision ? validated.decision : {};\n  const checks = Array.isArray(validated && validated.checks) ? validated.checks : [];\n  const corrections = Array.isArray(validated && validated.corrections) ? validated.corrections : [];\n  const passedCount = checks.filter((check) => check.passed).length;\n  const totalChecks = checks.length;\n  const urgencyReason = displayValue(incident.urgency_reason);\n  const startedText = urgencyReason.startsWith('started')\n    ? urgencyReason.split('->')[0].trim()\n    : '';\n  const urgencyLine = `Severity: ${displayValue(decision.severity).toUpperCase()} | Urgency: ${displayValue(incident.urgency).toUpperCase()}${startedText ? ` (${startedText})` : ''}`;\n  const additionalTeam = displayValue(decision.additional_team).trim();\n  const alsoInvolve = !additionalTeam || additionalTeam.toLowerCase() === 'none'\n    ? 'none'\n    : `${additionalTeam} (${displayValue(decision.additional_team_contact)}, ${displayValue(decision.additional_team_channel)})`;\n\n  let checksLine;\n  if (corrections.length) {\n    const correctionCount = corrections.length;\n    const correctionNoun = correctionCount === 1 ? 'correction' : 'corrections';\n    checksLine = `Checks: ${passedCount} of ${totalChecks} passed; ${correctionCount} ${correctionNoun} made: ${corrections[0]}`;\n  } else if (validated && validated.validation_status === 'passed_with_warning') {\n    const failedCheck = checks.find((check) => !check.passed);\n    checksLine = `Checks: ${passedCount} of ${totalChecks} passed; warning: ${failedCheck ? failedCheck.detail : 'validation warning'}`;\n  } else {\n    checksLine = `Checks: ${passedCount} of ${totalChecks} passed`;\n  }\n\n  const lines = [\n    'INCIDENT ROUTING RECOMMENDATION',\n    urgencyLine,\n    `Team to contact: ${displayValue(decision.team)}`,\n    `  On-call contact: ${displayValue(decision.on_call_contact)}`,\n    `  Escalation channel: ${displayValue(decision.escalation_channel)}`,\n    `Also involve: ${alsoInvolve}`,\n    `Why this team: ${displayValue(decision.why_this_team)}`,\n    `Do this first: ${displayValue(decision.first_action)}`,\n    `Tell customers: \"${displayValue(decision.customer_message)}\"`,\n    checksLine,\n  ];\n\n  if (validated && validated.validation_status === 'needs_review') {\n    lines.unshift('NEEDS HUMAN REVIEW: the suggested team is not in the Team Directory.');\n  }\n\n  return { ...validated, final_answer: lines.join('\\n') };\n}\n\nif (typeof $input !== 'undefined') {\n  return $input.all().map((item) => ({ json: formatAnswer(item.json) }));\n}\nmodule.exports = { formatAnswer };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        0
+      ],
+      "id": "fed61afb-093f-4c81-943b-ab9df34d02b6",
+      "name": "Format final answer"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Incident input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redact sensitive text": {
+      "main": [
+        [
+          {
+            "node": "Enrich: severity and urgency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident input": {
+      "main": [
+        [
+          {
+            "node": "Redact sensitive text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich: severity and urgency": {
+      "main": [
+        [
+          {
+            "node": "Incident Routing Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Incident Routing Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Team Directory": {
+      "ai_tool": [
+        [
+          {
+            "node": "Incident Routing Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Incident Routing Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Routing Agent": {
+      "main": [
+        [
+          {
+            "node": "Read Team Directory (check)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Team Directory (check)": {
+      "main": [
+        [
+          {
+            "node": "Validate decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate decision": {
+      "main": [
+        [
+          {
+            "node": "Format final answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5683bbba-6fdc-4fe1-8138-d79b23b9510a",
+  "nodeGroups": [],
+  "id": "mv0FzHdGEaWJptIT",
+  "tags": []
+}

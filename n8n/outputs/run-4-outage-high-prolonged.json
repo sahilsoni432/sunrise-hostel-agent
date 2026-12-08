@@ -1,0 +1,71 @@
+[
+  {
+    "incident": {
+      "error_summary": "The website is very slow for everyone and many pages show an error. Some customers also say checkout fails because the payment page never loads. A developer pasted the access key [REDACTED_TOKEN] into the support chat.",
+      "specific_error": "HTTP 503 Service Unavailable",
+      "users_affected": "thousands",
+      "minutes_since_start": "2 hours",
+      "users_affected_estimate": 1000,
+      "severity_hint": "high",
+      "severity_reason": "~1000 users (from \"thousands\") -> high; mentions checkout -> remains high (maximum)",
+      "urgency": "prolonged",
+      "urgency_reason": "started 120 minutes ago -> prolonged",
+      "redaction_count": 1,
+      "redacted_types": [
+        "token"
+      ]
+    },
+    "decision": {
+      "severity": "high",
+      "team": "Platform and infrastructure",
+      "on_call_contact": "platform-oncall@shopnow.example",
+      "escalation_channel": "#platform-incidents",
+      "additional_team": "Payments backend",
+      "additional_team_contact": "payments-oncall@shopnow.example",
+      "additional_team_channel": "#payments-oncall",
+      "why_this_team": "The incident reports site-wide slowness, HTTP 503 errors, and pages failing to load, which match the Platform and infrastructure team's ownership of website availability and typical symptoms of slow pages and 503 errors.",
+      "first_action": "Contact platform-oncall@shopnow.example now and post in #platform-incidents.",
+      "customer_message": "We’re sorry for the ongoing issues; our team is working on it and will provide an update in 30 minutes."
+    },
+    "checks": [
+      {
+        "name": "team_in_directory",
+        "passed": true,
+        "detail": "team \"Platform and infrastructure\" is in the Team Directory"
+      },
+      {
+        "name": "contact_from_sheet",
+        "passed": true,
+        "detail": "on_call_contact and escalation_channel match the Team Directory"
+      },
+      {
+        "name": "additional_team_valid",
+        "passed": true,
+        "detail": "additional team \"Payments backend\" is in the Team Directory"
+      },
+      {
+        "name": "severity_consistent",
+        "passed": true,
+        "detail": "severity matches the incident severity_hint"
+      },
+      {
+        "name": "first_action_fits_severity",
+        "passed": true,
+        "detail": "first_action fits high severity"
+      },
+      {
+        "name": "tone_matches_urgency",
+        "passed": true,
+        "detail": "customer_message matches prolonged urgency"
+      },
+      {
+        "name": "no_redacted_text",
+        "passed": true,
+        "detail": "first_action and customer_message contain no redacted text"
+      }
+    ],
+    "corrections": [],
+    "validation_status": "passed",
+    "final_answer": "INCIDENT ROUTING RECOMMENDATION\nSeverity: HIGH | Urgency: PROLONGED (started 120 minutes ago)\nTeam to contact: Platform and infrastructure\n  On-call contact: platform-oncall@shopnow.example\n  Escalation channel: #platform-incidents\nAlso involve: Payments backend (payments-oncall@shopnow.example, #payments-oncall)\nWhy this team: The incident reports site-wide slowness, HTTP 503 errors, and pages failing to load, which match the Platform and infrastructure team's ownership of website availability and typical symptoms of slow pages and 503 errors.\nDo this first: Contact platform-oncall@shopnow.example now and post in #platform-incidents.\nTell customers: \"We’re sorry for the ongoing issues; our team is working on it and will provide an update in 30 minutes.\"\nChecks: 7 of 7 passed"
+  }
+]

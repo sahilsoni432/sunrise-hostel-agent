@@ -1,0 +1,73 @@
+[
+  {
+    "incident": {
+      "error_summary": "Customers say checkout fails at the payment step. One customer, [REDACTED_EMAIL], called from [REDACTED_PHONE] and said her card [REDACTED_NUMBER] was charged twice.",
+      "specific_error": "ERR_PAYMENT_DECLINED_402",
+      "users_affected": "about 200 customers",
+      "minutes_since_start": "40",
+      "users_affected_estimate": 200,
+      "severity_hint": "high",
+      "severity_reason": "~200 users (from \"about 200 customers\") -> medium; mentions checkout -> raised to high",
+      "urgency": "ongoing",
+      "urgency_reason": "started 40 minutes ago -> ongoing",
+      "redaction_count": 3,
+      "redacted_types": [
+        "email",
+        "number",
+        "phone"
+      ]
+    },
+    "decision": {
+      "severity": "high",
+      "team": "Payments backend",
+      "on_call_contact": "payments-oncall@shopnow.example",
+      "escalation_channel": "#payments-oncall",
+      "additional_team": "none",
+      "additional_team_contact": "none",
+      "additional_team_channel": "none",
+      "why_this_team": "The incident involves checkout failures at the payment step, double charges, and the ERR_PAYMENT_DECLINED_402 error, which match the Payments backend team's ownership of payment processing and their typical symptoms.",
+      "first_action": "Contact payments-oncall@shopnow.example now and post in #payments-oncall.",
+      "customer_message": "We’re aware of the checkout issue and our payments team is working on a fix. We’ll provide an update in about 30 minutes."
+    },
+    "checks": [
+      {
+        "name": "team_in_directory",
+        "passed": true,
+        "detail": "team \"Payments backend\" is in the Team Directory"
+      },
+      {
+        "name": "contact_from_sheet",
+        "passed": true,
+        "detail": "on_call_contact and escalation_channel match the Team Directory"
+      },
+      {
+        "name": "additional_team_valid",
+        "passed": true,
+        "detail": "no additional team was requested"
+      },
+      {
+        "name": "severity_consistent",
+        "passed": true,
+        "detail": "severity matches the incident severity_hint"
+      },
+      {
+        "name": "first_action_fits_severity",
+        "passed": true,
+        "detail": "first_action fits high severity"
+      },
+      {
+        "name": "tone_matches_urgency",
+        "passed": true,
+        "detail": "customer_message matches ongoing urgency"
+      },
+      {
+        "name": "no_redacted_text",
+        "passed": true,
+        "detail": "first_action and customer_message contain no redacted text"
+      }
+    ],
+    "corrections": [],
+    "validation_status": "passed",
+    "final_answer": "INCIDENT ROUTING RECOMMENDATION\nSeverity: HIGH | Urgency: ONGOING (started 40 minutes ago)\nTeam to contact: Payments backend\n  On-call contact: payments-oncall@shopnow.example\n  Escalation channel: #payments-oncall\nAlso involve: none\nWhy this team: The incident involves checkout failures at the payment step, double charges, and the ERR_PAYMENT_DECLINED_402 error, which match the Payments backend team's ownership of payment processing and their typical symptoms.\nDo this first: Contact payments-oncall@shopnow.example now and post in #payments-oncall.\nTell customers: \"We’re aware of the checkout issue and our payments team is working on a fix. We’ll provide an update in about 30 minutes.\"\nChecks: 7 of 7 passed"
+  }
+]

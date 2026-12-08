@@ -1,0 +1,71 @@
+[
+  {
+    "incident": {
+      "error_summary": "\tA few customers cannot log in and say the password reset email never arrives. One of them asked us to call back on [REDACTED_PHONE].",
+      "specific_error": "Verification code not received",
+      "users_affected": "a few",
+      "minutes_since_start": "5",
+      "users_affected_estimate": 5,
+      "severity_hint": "low",
+      "severity_reason": "~5 users (from \"a few\") -> low",
+      "urgency": "new",
+      "urgency_reason": "started 5 minutes ago -> new",
+      "redaction_count": 1,
+      "redacted_types": [
+        "phone"
+      ]
+    },
+    "decision": {
+      "severity": "low",
+      "team": "Accounts and login",
+      "on_call_contact": "accounts-oncall@shopnow.example",
+      "escalation_channel": "#accounts-login",
+      "additional_team": "none",
+      "additional_team_contact": "none",
+      "additional_team_channel": "none",
+      "why_this_team": "The incident involves customers unable to log in and not receiving password reset or verification emails, which matches the Accounts and login team's ownership of sign-up, login, passwords, and the typical symptom of 'verification code not received'.",
+      "first_action": "Log a ticket for Accounts and login and post a short note in #accounts-login mentioning accounts-oncall@shopnow.example.",
+      "customer_message": "We are aware of the login issue and are looking into it."
+    },
+    "checks": [
+      {
+        "name": "team_in_directory",
+        "passed": true,
+        "detail": "team \"Accounts and login\" is in the Team Directory"
+      },
+      {
+        "name": "contact_from_sheet",
+        "passed": true,
+        "detail": "on_call_contact and escalation_channel match the Team Directory"
+      },
+      {
+        "name": "additional_team_valid",
+        "passed": true,
+        "detail": "no additional team was requested"
+      },
+      {
+        "name": "severity_consistent",
+        "passed": true,
+        "detail": "severity matches the incident severity_hint"
+      },
+      {
+        "name": "first_action_fits_severity",
+        "passed": true,
+        "detail": "first_action fits low severity"
+      },
+      {
+        "name": "tone_matches_urgency",
+        "passed": true,
+        "detail": "customer_message matches new urgency"
+      },
+      {
+        "name": "no_redacted_text",
+        "passed": true,
+        "detail": "first_action and customer_message contain no redacted text"
+      }
+    ],
+    "corrections": [],
+    "validation_status": "passed",
+    "final_answer": "INCIDENT ROUTING RECOMMENDATION\nSeverity: LOW | Urgency: NEW (started 5 minutes ago)\nTeam to contact: Accounts and login\n  On-call contact: accounts-oncall@shopnow.example\n  Escalation channel: #accounts-login\nAlso involve: none\nWhy this team: The incident involves customers unable to log in and not receiving password reset or verification emails, which matches the Accounts and login team's ownership of sign-up, login, passwords, and the typical symptom of 'verification code not received'.\nDo this first: Log a ticket for Accounts and login and post a short note in #accounts-login mentioning accounts-oncall@shopnow.example.\nTell customers: \"We are aware of the login issue and are looking into it.\"\nChecks: 7 of 7 passed"
+  }
+]

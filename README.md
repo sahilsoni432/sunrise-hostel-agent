@@ -1,6 +1,6 @@
 # Sunrise Hostel Agent
 
-This repository holds two assignment tasks. Task 1 is a hostel concierge agent in Java with tools served over MCP; Task 2 is a ShopNow incident-routing workflow in n8n (in `n8n/`, added separately).
+This repository holds two assignment tasks. Task 1 is a hostel concierge agent in Java with tools served over MCP; Task 2 is a ShopNow incident-routing workflow in `n8n/`.
 
 ## Repository layout
 
@@ -13,7 +13,7 @@ This repository holds two assignment tasks. Task 1 is a hostel concierge agent i
 ├── docs/
 │   ├── design-note.md      Task 1 design note
 │   └── outputs/            Saved screenshots and trace files
-├── n8n/                    Task 2 workflow project (added separately)
+├── n8n/                    Task 2 workflow export, Code-node scripts, tests and outputs
 └── .env.example            LLM configuration template
 ```
 
@@ -154,4 +154,4 @@ See the [design note](docs/design-note.md).
 
 ## Task 2: ShopNow Incident Routing (n8n)
 
-Task 2 is documented in [`n8n/README.md`](n8n/README.md) (added separately).
+Task 2 routes ShopNow production incidents to an engineering team and gives the front desk a validated first action. The workflow includes redaction, severity and urgency enrichment, decision validation, and a formatted response; see the [Task 2 documentation](n8n/README.md).

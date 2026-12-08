@@ -1,0 +1,69 @@
+[
+  {
+    "incident": {
+      "error_summary": "Several customers say the search bar returns no results for common products like running shoes, and some product pages show the wrong price.",
+      "specific_error": "",
+      "users_affected": "around 80 customers",
+      "minutes_since_start": "10",
+      "users_affected_estimate": 80,
+      "severity_hint": "medium",
+      "severity_reason": "~80 users (from \"around 80 customers\") -> medium",
+      "urgency": "new",
+      "urgency_reason": "started 10 minutes ago -> new",
+      "redaction_count": 0,
+      "redacted_types": []
+    },
+    "decision": {
+      "severity": "medium",
+      "team": "Catalog and search",
+      "on_call_contact": "catalog-oncall@shopnow.example",
+      "escalation_channel": "#catalog-search",
+      "additional_team": "none",
+      "additional_team_contact": "none",
+      "additional_team_channel": "none",
+      "why_this_team": "The incident involves search returning no results and product pages showing wrong prices, which are listed as typical symptoms for the Catalog and search team.",
+      "first_action": "Post in #catalog-search and contact catalog-oncall@shopnow.example if not acknowledged within 15 minutes.",
+      "customer_message": "We’re aware of the issue with search results and pricing and our team is looking into it. We’ll keep you updated shortly."
+    },
+    "checks": [
+      {
+        "name": "team_in_directory",
+        "passed": true,
+        "detail": "team \"Catalog and search\" is in the Team Directory"
+      },
+      {
+        "name": "contact_from_sheet",
+        "passed": true,
+        "detail": "on_call_contact and escalation_channel match the Team Directory"
+      },
+      {
+        "name": "additional_team_valid",
+        "passed": true,
+        "detail": "no additional team was requested"
+      },
+      {
+        "name": "severity_consistent",
+        "passed": true,
+        "detail": "severity matches the incident severity_hint"
+      },
+      {
+        "name": "first_action_fits_severity",
+        "passed": true,
+        "detail": "first_action fits medium severity"
+      },
+      {
+        "name": "tone_matches_urgency",
+        "passed": true,
+        "detail": "customer_message matches new urgency"
+      },
+      {
+        "name": "no_redacted_text",
+        "passed": true,
+        "detail": "first_action and customer_message contain no redacted text"
+      }
+    ],
+    "corrections": [],
+    "validation_status": "passed",
+    "final_answer": "INCIDENT ROUTING RECOMMENDATION\nSeverity: MEDIUM | Urgency: NEW (started 10 minutes ago)\nTeam to contact: Catalog and search\n  On-call contact: catalog-oncall@shopnow.example\n  Escalation channel: #catalog-search\nAlso involve: none\nWhy this team: The incident involves search returning no results and product pages showing wrong prices, which are listed as typical symptoms for the Catalog and search team.\nDo this first: Post in #catalog-search and contact catalog-oncall@shopnow.example if not acknowledged within 15 minutes.\nTell customers: \"We’re aware of the issue with search results and pricing and our team is looking into it. We’ll keep you updated shortly.\"\nChecks: 7 of 7 passed"
+  }
+]
