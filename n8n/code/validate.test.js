@@ -99,6 +99,52 @@ test('silently normalizes matched primary and additional team names', () => {
   assert.equal(result.validation_status, 'passed');
 });
 
+test('normalizes look-alike dashes and narrow spaces without corrections', () => {
+  const result = validateDecision({
+    decision: decision({
+      severity: 'high',
+      first_action: 'Contact payments\u2011oncall@shopnow.example now and post the incident in #payments\u2011oncall.',
+      why_this_team: '  Payments\u202Fprocessing  ',
+    }),
+    incident: incident({ severity_hint: 'high' }),
+    teams,
+  });
+  assert.equal(result.decision.first_action, 'Contact payments-oncall@shopnow.example now and post the incident in #payments-oncall.');
+  assert.equal(result.decision.why_this_team, 'Payments processing');
+  assert.equal(check(result, 'first_action_fits_severity').passed, true);
+  assert.deepEqual(result.corrections, []);
+  assert.equal(result.validation_status, 'passed');
+});
+
+test('fills empty additional contact fields with none silently', () => {
+  const result = validateDecision({
+    decision: decision({
+      additional_team: ' NONE ',
+      additional_team_contact: '',
+      additional_team_channel: '',
+    }),
+    incident: incident(),
+    teams,
+  });
+  assert.equal(result.decision.additional_team_contact, 'none');
+  assert.equal(result.decision.additional_team_channel, 'none');
+  assert.deepEqual(result.corrections, []);
+  assert.equal(result.validation_status, 'passed');
+});
+
+test('rejects vague on-call and escalation-channel wording', () => {
+  const result = validateDecision({
+    decision: decision({
+      severity: 'high',
+      first_action: 'Contact the on\u2011call now and post in the escalation channel.',
+    }),
+    incident: incident({ severity_hint: 'high' }),
+    teams,
+  });
+  assert.equal(check(result, 'first_action_fits_severity').passed, false);
+  assert.equal(result.decision.first_action, 'Contact payments-oncall@shopnow.example now and post the incident in #payments-oncall.');
+});
+
 test('unknown primary team is not guessed and needs human review', () => {
   const result = validateDecision({
     decision: decision({ team: 'Payments operations' }),

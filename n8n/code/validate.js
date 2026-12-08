@@ -11,6 +11,19 @@ const INCIDENT_FIELDS = [
   'redaction_count',
   'redacted_types',
 ];
+const LOOKALIKE_DASHES = /[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g;
+const LOOKALIKE_SPACES = /[\u00A0\u2007\u2009\u202F]/g;
+
+function normalizeDecisionText(text) {
+  return text.replace(LOOKALIKE_DASHES, '-').replace(LOOKALIKE_SPACES, ' ').trim();
+}
+
+function normalizeDecisionFields(decision) {
+  return Object.fromEntries(Object.entries(decision).map(([field, value]) => [
+    field,
+    typeof value === 'string' ? normalizeDecisionText(value) : value,
+  ]));
+}
 
 function normalizeTeamName(name) {
   return String(name == null ? '' : name).trim().toLowerCase();
@@ -61,7 +74,7 @@ function customerMessageTemplate(urgency) {
 function validateDecision({ decision, incident, teams }) {
   const sourceDecision = decision && typeof decision === 'object' ? decision : {};
   const sourceIncident = incident && typeof incident === 'object' ? incident : {};
-  const correctedDecision = { ...sourceDecision };
+  const correctedDecision = normalizeDecisionFields(sourceDecision);
   const corrections = [];
   const checks = [];
   const primaryTeam = findTeam(teams, correctedDecision.team);
@@ -98,6 +111,8 @@ function validateDecision({ decision, incident, teams }) {
 
   const additionalName = normalizeTeamName(correctedDecision.additional_team);
   if (additionalName === 'none') {
+    correctedDecision.additional_team_contact = 'none';
+    correctedDecision.additional_team_channel = 'none';
     checks.push(makeCheck('additional_team_valid', true, 'no additional team was requested'));
   } else {
     const additionalTeam = findTeam(teams, correctedDecision.additional_team);
