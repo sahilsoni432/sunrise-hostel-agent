@@ -24,6 +24,7 @@ concierge-app/               agent loop, approval, memory, context, LLM client, 
 data/guests.json             mock guests and bookings
 docs/                        design note, outputs (screenshots, traces)
 n8n/                         workflow export + code/*.js for Code nodes
+videos/                      demo videos (git-ignored; submission folder only)
 .env.example                 documented env vars (real .env is git-ignored)
 ```
 
@@ -41,7 +42,7 @@ n8n/                         workflow export + code/*.js for Code nodes
 9. Booking changes are kept in memory, loaded from `data/guests.json` at startup, so demos reset on restart.
 
 ## Config and secrets
-- LLM is any OpenAI-compatible Chat Completions endpoint: env vars `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Defaults: **Groq** (`https://api.groq.com/openai/v1`, `openai/gpt-oss-20b`; backup model `qwen/qwen3.8-27b`). Fallback: OpenRouter (`https://openrouter.ai/api/v1`, a `:free` model). GitHub Models is retired; never use `models.github.ai`.
+- LLM is any OpenAI-compatible Chat Completions endpoint: env vars `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Defaults: **Groq** (`https://api.groq.com/openai/v1`, `openai/gpt-oss-20b`). Fallback: OpenRouter (`https://openrouter.ai/api/v1`, a `:free` model). GitHub Models is retired; never use `models.github.ai`.
 - Secrets live only in `.env` at the repo root (git-ignored). Never hard-code keys, never log them, and never print them in traces.
 - **Never open, read, cat or print `.env`.** Use `.env.example` to learn the variable names.
 - `application.yml` holds the defaults (`agent.max-steps: 6`). Profile `steplimit` sets `agent.max-steps: 1` for the step-limit demo.
@@ -59,4 +60,4 @@ n8n/                         workflow export + code/*.js for Code nodes
 - Conventional Commit messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 - No co-author trailers or tool attribution lines in commits, code comments or docs.
 - When running `git commit`, use exactly **one** `-m "<message>"`. **Never** add a second `-m`, a `Co-authored-by:` line, or any other trailer. The commit author is the configured git user only.
-- Never commit `.env`, `target/`, `traces/` or credentials.
+- Never commit `.env`, `target/`, `traces/`, `videos/`, `*.mp4` or credentials.

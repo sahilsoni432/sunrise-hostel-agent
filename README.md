@@ -14,8 +14,20 @@ This repository holds two assignment tasks. Task 1 is a hostel concierge agent i
 │   ├── design-note.md      Task 1 design note
 │   └── outputs/            Saved screenshots and trace files
 ├── n8n/                    Task 2 workflow export, Code-node scripts, tests and outputs
+├── videos/                 Demo videos (submission folder only; git-ignored)
 └── .env.example            LLM configuration template
 ```
+
+## Demo videos
+
+Both videos are in the `videos/` folder of the submission. They are not stored in Git because of their size (`videos/` is git-ignored).
+
+| Task | File | Length | What it shows |
+|---|---|---|---|
+| Task 1 | `videos/Task1_SunriseHostelConcierge_SahilSoni.mp4` | 5:32 | Architecture; login; R1 read-only lookup with the `_meta` context in the trace; short-term memory; R3 blocked for another room; an attempt to override identity by typing; an unclear request; R4 out of scope; a clear reply to an invalid request; R2 approval (approve and reject); a refused action for a guest who has not arrived; and the step limit stopping the loop. |
+| Task 2 | `videos/Task2_ShopNowIncidentRouting_SahilSoni.mp4` | 7:16 | The Team Directory sheet; the workflow; redaction; severity and urgency enrichment; the AI agent and its tools; validation and the final answer; a simulated bad model answer (pinned agent output) corrected from the sheet; and a second, high-severity outage incident with a leaked access key. |
+
+Both videos were recorded on 13 Dec 2026 with a voiceover and sped up to 1.35x (voice pitch unchanged). Model response times are kept. Mock booking dates shift with the run day (see [Mock data](#mock-data)), so dates in the Task 1 video differ from those in the 8 Dec 2026 screenshots in `docs/outputs/`.
 
 ## Task 1: Sunrise Hostel Concierge Agent
 

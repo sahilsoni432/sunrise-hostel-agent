@@ -1,6 +1,6 @@
 # Task 1 outputs: reference prompts and extra cases
 
-Captured on 8 Dec 2026 from the running web app (`java -jar concierge-app/target/concierge-app.jar`), using `openai/gpt-oss-20b` on Groq and logged in as Aarav Sharma (G1, room 305) unless stated otherwise. Mock dates are shifted relative to the run day (`mcp.server.data-reference-date`), so dates shown are relative to 8 Dec 2026. Each screenshot shows the chat on the left and the agent trace panel on the right. The `.jsonl` files are the full traces written by the app, with one JSON event per line.
+Captured on 8 Dec 2026 from the running web app (`java -jar concierge-app/target/concierge-app.jar`), using `openai/gpt-oss-20b` on Groq and logged in as Aarav Sharma (G1, room 305) unless stated otherwise. Mock dates are shifted relative to the run day (`mcp.server.data-reference-date`), so dates shown are relative to 8 Dec 2026. Each screenshot shows the chat on the left and the agent trace panel on the right. The `.jsonl` files are the full traces written by the app, with one JSON event per line. The same cases are shown live in the Task 1 demo video (`videos/Task1_SunriseHostelConcierge_SahilSoni.mp4` in the submission folder; not in Git), recorded on 13 Dec 2026, so its dates differ from these screenshots.
 
 | Case | Prompt | What it shows | Files |
 |---|---|---|---|

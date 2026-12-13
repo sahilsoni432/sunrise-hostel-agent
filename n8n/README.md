@@ -61,7 +61,7 @@ The spreadsheet is **ShopNow Support Data**, tab **Team Directory**. Its columns
 | [Customers cannot log in; reset emails or verification codes do not arrive](outputs/run-3-login-low.json) | Callback phone replaced with `[REDACTED_PHONE]` | LOW / NEW | Accounts and login | 7 of 7 passed |
 | [Site-wide slowness and errors; checkout does not load](outputs/run-4-outage-high-prolonged.json) | Access key replaced with `[REDACTED_TOKEN]` | HIGH / PROLONGED | Platform and infrastructure (+ Payments backend) | 7 of 7 passed |
 
-All four saved runs passed all seven checks. A live run caught the vague action “Contact the on-call now and post in the escalation channel.”, replaced it with the severity template, and prompted a tighter system message requiring the exact contact and channel.
+All four saved runs passed all seven checks. The Task 2 demo video (`videos/Task2_ShopNowIncidentRouting_SahilSoni.mp4` in the submission folder; not in Git) also shows the correction path: the agent's output is pinned to a fake answer with an invented contact, a wrong channel and a vague first action, and validation replaces all three from the sheet with status `corrected`. A live run caught the vague action “Contact the on-call now and post in the escalation channel.”, replaced it with the severity template, and prompted a tighter system message requiring the exact contact and channel.
 
 ## Import and run
 
